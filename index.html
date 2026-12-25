@@ -1,0 +1,3542 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ЧёЗаШахматы — Боты, Тренер и Анализ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+if (typeof Chess === 'undefined') {
+  document.write('<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"><\/script>');
+}
+</script>
+<style>
+  :root {
+    --bg: #201e1b;
+    --panel: #2b2825;
+    --panel-2: #23201d;
+    --card: #37332e;
+    --border: #46413b;
+    --text: #f7f4ef;
+    --muted: #b0a99f;
+    --green: #81b64c;
+    --green-dark: #5b8730;
+    --blue: #38a3f1;
+    --blue-dark: #1d70ad;
+    --orange: #f59e0b;
+    --orange-dark: #b46904;
+    --red: #e5484d;
+    --red-dark: #a6252a;
+    --purple: #9b5de5;
+    --purple-dark: #6b31b5;
+    --sq-light: #eeeed2;
+    --sq-dark: #769656;
+    --sq-last: rgba(247, 236, 98, 0.52);
+    --sq-sel: rgba(255, 224, 51, 0.68);
+    --board-size: min(calc(100vh - 162px), calc(100vw - 470px), 800px);
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top center, #332f2a 0%, var(--bg) 68%);
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-toon {
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+    letter-spacing: 0.25px;
+  }
+
+  /* Мультяшные 3D кнопки */
+  .btn {
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    border: none;
+    border-radius: 13px;
+    padding: 10px 16px;
+    color: #fff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.22);
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.07); }
+  .btn:active:not(:disabled) { transform: translateY(3px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-green { background: var(--green); box-shadow: 0 4px 0 var(--green-dark); }
+  .btn-green:active:not(:disabled) { box-shadow: 0 1px 0 var(--green-dark); }
+  .btn-blue { background: var(--blue); box-shadow: 0 4px 0 var(--blue-dark); }
+  .btn-blue:active:not(:disabled) { box-shadow: 0 1px 0 var(--blue-dark); }
+  .btn-orange { background: var(--orange); box-shadow: 0 4px 0 var(--orange-dark); }
+  .btn-orange:active:not(:disabled) { box-shadow: 0 1px 0 var(--orange-dark); }
+  .btn-red { background: var(--red); box-shadow: 0 4px 0 var(--red-dark); }
+  .btn-red:active:not(:disabled) { box-shadow: 0 1px 0 var(--red-dark); }
+  .btn-purple { background: var(--purple); box-shadow: 0 4px 0 var(--purple-dark); }
+  .btn-purple:active:not(:disabled) { box-shadow: 0 1px 0 var(--purple-dark); }
+  .btn-gray { background: #4d4842; box-shadow: 0 4px 0 #332f2b; }
+  .btn-gray:active:not(:disabled) { box-shadow: 0 1px 0 #332f2b; }
+  .btn-sm { padding: 7px 11px; font-size: 13.5px; border-radius: 10px; }
+
+  /* Шапка */
+  header {
+    background: var(--panel-2);
+    border-bottom: 3px solid #151311;
+    padding: 7px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .logo-badge {
+    background: var(--green);
+    box-shadow: 0 3px 0 var(--green-dark);
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+  }
+  .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-tab {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--card);
+    color: var(--muted);
+    border: none;
+    border-radius: 11px;
+    padding: 7px 13px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-tab:hover { color: #fff; background: #46413c; }
+  .nav-tab.active {
+    background: var(--green);
+    color: #fff;
+    box-shadow: 0 3px 0 var(--green-dark);
+  }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .icon-pill {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .icon-pill:hover { border-color: var(--green); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px currentColor; }
+  .dot.ok { background: #4ade80; color: #4ade80; }
+  .dot.cdn { background: #38bdf8; color: #38bdf8; }
+  .dot.err { background: #f87171; color: #f87171; }
+
+  /* Экраны */
+  main {
+    max-width: 1540px;
+    margin: 0 auto;
+    padding: 10px 16px 24px;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeUp 0.16s ease; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Лобби */
+  .hero-banner {
+    background: linear-gradient(135deg, #3b3732 0%, #2a2724 100%);
+    border: 3px solid var(--border);
+    border-radius: 20px;
+    padding: 14px 20px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.28);
+  }
+  .setup-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+  }
+  .setup-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 800;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  select {
+    background: var(--card);
+    color: #fff;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 13.5px;
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus { border-color: var(--green); }
+
+  .tier-title {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    margin: 20px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #ffd166;
+  }
+  .tier-title:first-of-type { margin-top: 4px; }
+
+  .bot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+    gap: 14px;
+  }
+  .bot-card {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    box-shadow: 0 6px 0 #181614;
+    transition: transform 0.14s, border-color 0.14s;
+  }
+  .bot-card:hover { transform: translateY(-3px); border-color: var(--green); }
+  .bot-card.special {
+    border-color: #f59e0b;
+    background: linear-gradient(180deg, #3c352a 0%, #2b2825 100%);
+  }
+  .bot-top { display: flex; align-items: center; gap: 11px; }
+  .bot-avatar {
+    width: 58px; height: 58px;
+    border-radius: 15px;
+    display: grid;
+    place-items: center;
+    font-size: 32px;
+    border: 3px solid rgba(255,255,255,0.18);
+    box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .bot-name { font-family: 'Fredoka', sans-serif; font-size: 19px; font-weight: 700; }
+  .bot-elo {
+    display: inline-block;
+    background: #1f1d1b;
+    color: #ffd166;
+    font-weight: 900;
+    font-size: 12.5px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    margin-top: 2px;
+  }
+  .bot-elo.hidden-elo { background: #52297a; color: #f3e8ff; }
+  .bot-style-tag { font-size: 11.5px; font-weight: 800; text-transform: uppercase; color: #93c5fd; letter-spacing: 0.4px; }
+  .bot-desc { font-size: 13.5px; color: var(--muted); line-height: 1.35; flex: 1; }
+
+  /* =========================================================
+     БОЛЬШАЯ ИГРОВАЯ АРЕНА
+  ========================================================= */
+  .arena {
+    display: grid;
+    grid-template-columns: auto minmax(340px, 420px);
+    gap: 18px;
+    align-items: start;
+    justify-content: center;
+  }
+  @media (max-width: 1020px) {
+    :root { --board-size: min(calc(100vw - 56px), 640px); }
+    .arena { grid-template-columns: 1fr; justify-items: center; }
+    .side-panel { width: 100%; max-width: 660px; }
+  }
+
+  .board-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    align-items: center;
+  }
+
+  .board-row-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* Шкала оценки слева */
+  .eval-wrap {
+    width: 34px;
+    height: var(--board-size);
+    border-radius: 11px;
+    overflow: hidden;
+    background: #2b2926;
+    border: 3px solid #151311;
+    position: relative;
+    display: none;
+    flex-direction: column;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.32);
+    flex-shrink: 0;
+  }
+  .eval-wrap.visible { display: flex; }
+  .eval-fill-top {
+    width: 100%;
+    transition: height 0.4s cubic-bezier(.22,1,.36,1);
+    height: 50%;
+  }
+  .eval-fill-bot {
+    width: 100%;
+    flex: 1;
+  }
+  .eval-text {
+    position: absolute;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 1px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .eval-text.top { top: 2px; }
+  .eval-text.bottom { bottom: 2px; }
+
+  /* Контейнер доски */
+  .board-shell {
+    position: relative;
+    width: var(--board-size);
+    height: var(--board-size);
+    min-width: 300px;
+    min-height: 300px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 4px solid #151311;
+    box-shadow: 0 12px 26px rgba(0,0,0,0.45);
+    touch-action: none;
+  }
+
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: 100%;
+    height: 100%;
+    position: relative;
+    z-index: 1;
+  }
+
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sq.light { background: var(--sq-light); }
+  .sq.dark { background: var(--sq-dark); }
+  .sq.last-move::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--sq-last);
+    pointer-events: none;
+  }
+  .sq.selected::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--sq-sel);
+    pointer-events: none;
+  }
+  .sq.in-check {
+    background: radial-gradient(circle, #ff5b5b 0%, #c9182b 82%) !important;
+  }
+  .sq-rc-hl {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .coord {
+    position: absolute;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.85;
+  }
+  .coord-rank { top: 3px; left: 4px; }
+  .coord-file { bottom: 2px; right: 5px; }
+  .sq.light .coord { color: var(--sq-dark); }
+  .sq.dark .coord { color: var(--sq-light); }
+
+  .hint-dot {
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.22);
+    z-index: 4;
+    pointer-events: none;
+  }
+  .hint-ring {
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    border: 6px solid rgba(0, 0, 0, 0.25);
+    z-index: 4;
+    pointer-events: none;
+  }
+  .hint-castle {
+    position: absolute;
+    inset: 8%;
+    border-radius: 16%;
+    border: 5px dashed rgba(24, 145, 70, 0.72);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Слой фигур с плавными переходами */
+  #piecesLayer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .piece-node {
+    position: absolute;
+    left: 0; top: 0;
+    width: 12.5%;
+    height: 12.5%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+  }
+  .piece-node.animating {
+    transition: transform 0.19s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .piece-node.dragging {
+    z-index: 30 !important;
+    transition: none !important;
+  }
+  .piece-node.dragging img {
+    transform: scale(1.13);
+    filter: drop-shadow(0 12px 10px rgba(0,0,0,0.45));
+  }
+  .piece-node img {
+    width: 90%;
+    height: 90%;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,0.28));
+    transition: transform 0.12s ease;
+  }
+
+  /* Бейдж классификации */
+  #badgeLayer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 14;
+  }
+  .move-badge-sq {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    margin-left: -26px;
+    margin-top: -2px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    border: 2.5px solid #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+    animation: badgePop 0.24s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes badgePop {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+  }
+
+  /* SVG слой стрелок */
+  #arrowSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  /* Плашка игрока */
+  .player-bar {
+    width: 100%;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .player-info { display: flex; align-items: center; gap: 9px; }
+  .p-ava {
+    width: 38px; height: 38px;
+    border-radius: 11px;
+    background: var(--card);
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    border: 2px solid var(--border);
+  }
+  .p-name { font-family: 'Fredoka', sans-serif; font-size: 16px; font-weight: 700; line-height: 1.1; }
+  .p-sub { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .clock {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    background: #1b1917;
+    padding: 5px 12px;
+    border-radius: 10px;
+    min-width: 76px;
+    text-align: center;
+    border: 2px solid #3a3631;
+  }
+  .clock.active-turn { background: #f7f4ef; color: #1b1917; border-color: var(--green); }
+  .clock.low { background: var(--red); color: #fff; }
+
+  /* =========================================================
+     ПРАВАЯ ПАНЕЛЬ + ЧАТ
+  ========================================================= */
+  .side-panel {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    border-radius: 20px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 8px 0 #161412;
+    height: calc(var(--board-size) + 108px);
+    min-height: 540px;
+  }
+  @media (max-width: 1020px) {
+    .side-panel { height: auto; min-height: 0; }
+  }
+
+  .chat-feed {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 15px;
+    padding: 10px;
+    flex: 1.15;
+    min-height: 150px;
+    max-height: 290px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .chat-msg {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    animation: fadeUp 0.16s ease;
+  }
+  .chat-msg.user { flex-direction: row-reverse; }
+  .chat-ava {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--card);
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    flex-shrink: 0;
+  }
+  .chat-bubble {
+    background: #fff;
+    color: #211f1c;
+    border-radius: 14px;
+    padding: 8px 11px;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    max-width: 85%;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.18);
+  }
+  .chat-msg.user .chat-bubble {
+    background: var(--green);
+    color: #fff;
+  }
+  .chat-author {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 12.5px;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    color: #57524b;
+  }
+  .chat-msg.user .chat-author { color: #e9f7da; justify-content: flex-end; }
+
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    background: var(--card);
+    color: #e6e1d9;
+    border: 1.5px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .chip:hover { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+  .chat-input-row { display: flex; gap: 6px; }
+  .chat-input {
+    flex: 1;
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 11px;
+    padding: 7px 11px;
+    color: #fff;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 13.5px;
+    outline: none;
+    user-select: text;
+  }
+  .chat-input:focus { border-color: var(--green); }
+
+  .class-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+
+  /* Список ходов */
+  .moves-box {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 13px;
+    flex: 0.85;
+    min-height: 115px;
+    max-height: 205px;
+    overflow-y: auto;
+    padding: 7px;
+    font-size: 13.5px;
+  }
+  .move-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 1fr;
+    gap: 5px;
+    padding: 3px 5px;
+    border-radius: 7px;
+    align-items: center;
+  }
+  .move-row:nth-child(even) { background: rgba(255,255,255,0.03); }
+  .move-num { color: var(--muted); font-weight: 800; font-size: 12px; }
+  .move-cell {
+    padding: 3px 7px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .move-cell:hover { background: #433f3a; }
+  .move-cell.active { background: var(--green); color: #fff; }
+  .mini-tag { font-size: 10.5px; font-weight: 900; padding: 1px 5px; border-radius: 5px; color: #fff; }
+
+  .controls-row { display: flex; gap: 7px; flex-wrap: wrap; }
+  .controls-row .btn { flex: 1; min-width: 85px; }
+
+  /* Анализ */
+  .accuracy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acc-card {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+    text-align: center;
+  }
+  .acc-val { font-family: 'Fredoka', sans-serif; font-size: 24px; font-weight: 700; color: var(--green); }
+  .acc-sub { font-size: 11.5px; color: var(--muted); font-weight: 800; }
+
+  .summary-table {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 9px;
+    max-height: 165px;
+    overflow-y: auto;
+    font-size: 12.5px;
+  }
+  .sum-row {
+    display: grid;
+    grid-template-columns: 1fr 34px 34px;
+    align-items: center;
+    padding: 3px 2px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    font-weight: 800;
+  }
+  .sum-row:last-child { border-bottom: none; }
+  .sum-label { display: flex; align-items: center; gap: 6px; }
+  .sum-icon {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 10.5px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  #evalChart {
+    width: 100%;
+    height: 66px;
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 11px;
+    cursor: pointer;
+    display: block;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 10px;
+    background: #1b1917;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--green), #a3e635);
+    transition: width 0.2s;
+  }
+
+  /* Архив и легенда */
+  .archive-list { display: grid; gap: 11px; }
+  .archive-item {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-shadow: 0 5px 0 #181614;
+  }
+  .res-pill { font-family: 'Fredoka', sans-serif; padding: 4px 11px; border-radius: 9px; font-weight: 700; font-size: 13.5px; }
+  .res-win { background: var(--green); color: #fff; }
+  .res-loss { background: var(--red); color: #fff; }
+  .res-draw { background: #6b655e; color: #fff; }
+
+  .legend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .legend-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 15px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 11px;
+    align-items: flex-start;
+  }
+
+  /* Модалки и тосты */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+    backdrop-filter: blur(3px);
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box {
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-radius: 22px;
+    padding: 20px;
+    max-width: 450px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 12px 0 #151311;
+    animation: badgePop 0.2s ease;
+  }
+  .promo-choices { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  .promo-btn {
+    width: 72px; height: 72px;
+    border-radius: 15px;
+    background: var(--card);
+    border: 3px solid var(--border);
+    cursor: pointer;
+    padding: 6px;
+  }
+  .promo-btn:hover { border-color: var(--green); transform: scale(1.08); }
+
+  #toastWrap {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    background: #201e1b;
+    border: 3px solid var(--orange);
+    border-radius: 15px;
+    padding: 10px 15px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    animation: slideIn 0.28s cubic-bezier(.34,1.56,.64,1);
+    max-width: 330px;
+  }
+  @keyframes slideIn {
+    from { transform: translateX(120%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  .rmb-hint {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 700;
+    text-align: center;
+    opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-badge">♞</div>
+    <span>ЧёЗаШахматы</span>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('bots')">🤖 Боты (18)</button>
+    <button class="nav-tab" onclick="switchTab('coach')">🎓 Тренер</button>
+    <button class="nav-tab" onclick="switchTab('play')">⚔️ Доска</button>
+    <button class="nav-tab" onclick="switchTab('archive')">📚 Архив (<span id="archiveCount">0</span>)</button>
+    <button class="nav-tab" onclick="switchTab('legend')">✨ Ходы Chess.com</button>
+  </div>
+
+  <div class="header-right">
+    <button class="icon-pill" id="soundToggle" onclick="toggleSound()">🔊 Звук: Вкл</button>
+    <div class="icon-pill" onclick="openEngineInfo()">
+      <span class="dot" id="engineDot"></span>
+      <span id="engineStatus">Запуск Stockfish...</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. БОТЫ -->
+  <section id="screen-bots" class="screen active">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 3px;">18 ботов со своими фишками и стилями 🔥</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:13.5px;">
+          От кота Барсика (250) до Стокфиша-Бога (3200). Плюс секретные боты Сани и Артёма!
+        </div>
+      </div>
+      <button class="btn btn-purple btn-sm" onclick="showRandomFact()">🎲 Мудрость дня</button>
+    </div>
+
+    <div class="setup-bar">
+      <div class="setup-group">
+        <span>Цвет:</span>
+        <select id="optColor">
+          <option value="w">⚪ Белые</option>
+          <option value="b">⚫ Чёрные</option>
+          <option value="r">🎲 Случайный</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Время:</span>
+        <select id="optTime">
+          <option value="0">♾️ Без часов</option>
+          <option value="180">⚡ 3 мин</option>
+          <option value="300">🔥 5 мин</option>
+          <option value="600">⏳ 10 мин</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Доска:</span>
+        <select id="optTheme" onchange="applyTheme(this.value)">
+          <option value="classic">🌿 Классика Chess.com</option>
+          <option value="pyshma">🎣 Река Пышма</option>
+          <option value="wood">🪵 Дуб и Орех</option>
+          <option value="ocean">🌊 Глубокий океан</option>
+          <option value="neon">⚡ Кибер-фиолет</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Фигуры:</span>
+        <select id="optPieceSet" onchange="applyPieceSet(this.value)">
+          <option value="art">🎨 Рисованный Арт</option>
+          <option value="gold">👑 Золото и Обсидиан</option>
+          <option value="neo">♟️ Классика Neo</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Режим:</span>
+        <select id="optVariant">
+          <option value="standard">♟️ Классика</option>
+          <option value="noqueens">👑 Без ферзей</option>
+          <option value="horde">⚔️ Армия пешек</option>
+          <option value="knights">🐴 Кони vs Слоны</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="botTiersContainer"></div>
+  </section>
+
+  <!-- 2. ТРЕНЕР -->
+  <section id="screen-coach" class="screen">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 3px;">Живая игра с Тренером 🎓</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:13.5px;">
+          Тренер болтает с тобой всю партию, разбирает ходы, предупреждает об угрозах и отвечает на вопросы в чате!
+        </div>
+      </div>
+    </div>
+    <div class="bot-grid" id="coachGrid"></div>
+  </section>
+
+  <!-- 3. ДОСКА И АНАЛИЗ -->
+  <section id="screen-play" class="screen">
+    <div class="arena">
+      <div class="board-stage">
+        <div class="player-bar">
+          <div class="player-info">
+            <div class="p-ava" id="topAva">🤖</div>
+            <div>
+              <div class="p-name" id="topName">Соперник</div>
+              <div class="p-sub" id="topSub">Готов к игре</div>
+            </div>
+          </div>
+          <div class="clock" id="topClock">∞</div>
+        </div>
+
+        <div class="board-row-wrap">
+          <div class="eval-wrap" id="evalWrap">
+            <div class="eval-text top" id="evalTop"></div>
+            <div class="eval-fill-top" id="evalFillTop"></div>
+            <div class="eval-fill-bot" id="evalFillBot"></div>
+            <div class="eval-text bottom" id="evalBottom">0.0</div>
+          </div>
+
+          <div class="board-shell" id="boardShell">
+            <div class="board-grid" id="boardGrid"></div>
+            <div id="piecesLayer"></div>
+            <svg id="arrowSvg" viewBox="0 0 800 800"></svg>
+            <div id="badgeLayer"></div>
+          </div>
+        </div>
+
+        <div class="player-bar">
+          <div class="player-info">
+            <div class="p-ava" id="botAva">😎</div>
+            <div>
+              <div class="p-name" id="botName">Ты</div>
+              <div class="p-sub" id="botSub">Белые</div>
+            </div>
+          </div>
+          <div class="clock" id="botClock">∞</div>
+        </div>
+        <div class="rmb-hint">🖱️ ЛКМ: ход / перетаскивание (рокировка: на 2 клетки ИЛИ прямо на ладью) • ПКМ: стрелки (Shift/Ctrl/Alt — цвета)</div>
+      </div>
+
+      <!-- Правая панель -->
+      <div class="side-panel">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="font-toon" id="modeBadge" style="font-size:17px; color:#ffd166;">⚔️ Партия</span>
+          <span id="openingLabel" style="font-size:12px; font-weight:800; color:var(--muted); text-align:right;">Начальная позиция</span>
+        </div>
+
+        <div class="chat-feed" id="chatFeed"></div>
+
+        <div id="chatControlsWrap" style="display:flex; flex-direction:column; gap:6px;">
+          <div class="quick-chips" id="quickChips"></div>
+          <form class="chat-input-row" onsubmit="handleChatSubmit(event)">
+            <input class="chat-input" id="chatInput" type="text" placeholder="Спроси тренера или напиши боту..." autocomplete="off" />
+            <button class="btn btn-blue btn-sm" type="submit">➤</button>
+          </form>
+        </div>
+
+        <div id="analysisBox" style="display:none; flex-direction:column; gap:8px;">
+          <div id="analysisProgressWrap" style="display:none;">
+            <div style="font-size:12.5px; font-weight:800; margin-bottom:4px;" id="analysisProgressText">Stockfish анализирует...</div>
+            <div class="progress-bar"><div class="progress-fill" id="analysisProgressFill"></div></div>
+          </div>
+
+          <canvas id="evalChart" width="380" height="66"></canvas>
+
+          <div class="accuracy-grid">
+            <div class="acc-card">
+              <div class="acc-sub">⚪ Точность Белых</div>
+              <div class="acc-val" id="accWhite">—</div>
+              <div class="acc-sub" id="eloWhite">ЭЛО игры: —</div>
+            </div>
+            <div class="acc-card">
+              <div class="acc-sub">⚫ Точность Чёрных</div>
+              <div class="acc-val" id="accBlack">—</div>
+              <div class="acc-sub" id="eloBlack">ЭЛО игры: —</div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(0)">⏮</button>
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(reviewIdx - 1)">◀</button>
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(reviewIdx + 1)">▶</button>
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(reviewData.fens.length - 1)">⏭</button>
+          </div>
+
+          <div class="summary-table" id="summaryTable"></div>
+        </div>
+
+        <div class="moves-box" id="movesBox"></div>
+
+        <div id="playControls" style="display:flex; flex-direction:column; gap:7px;">
+          <div class="controls-row">
+            <button class="btn btn-blue btn-sm" id="btnHint" onclick="askHint()">💡 Подсказка</button>
+            <button class="btn btn-orange btn-sm" id="btnUndo" onclick="undoMove()">↩️ Отмена</button>
+            <button class="btn btn-gray btn-sm" onclick="flipBoardView()">🔄 Повернуть</button>
+          </div>
+          <div class="controls-row">
+            <button class="btn btn-green btn-sm" onclick="finishAndAnalyze()">🔍 В анализ</button>
+            <button class="btn btn-red btn-sm" onclick="resignGame()">🏳️ Сдаться</button>
+            <button class="btn btn-purple btn-sm" onclick="clearUserAnnotations()">🧹 Стрелки</button>
+          </div>
+        </div>
+
+        <div id="analysisControls" style="display:none; flex-direction:column; gap:7px;">
+          <div class="controls-row">
+            <button class="btn btn-green btn-sm" onclick="reanalyzeDeep()">🧠 Глубокий анализ</button>
+            <button class="btn btn-blue btn-sm" onclick="flipBoardView()">🔄 Повернуть</button>
+            <button class="btn btn-gray btn-sm" onclick="switchTab('bots')">🏠 В лобби</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. АРХИВ -->
+  <section id="screen-archive" class="screen">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 3px;">Архив сыгранных партий 📚</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:13.5px;">
+          Все партии сохраняются автоматически. Жми «Анализ» для разбора с графиком и шкалой!
+        </div>
+      </div>
+      <button class="btn btn-red btn-sm" onclick="clearArchive()">🗑️ Очистить архив</button>
+    </div>
+    <div class="archive-list" id="archiveList"></div>
+  </section>
+
+  <!-- 5. СПРАВОЧНИК ХОДОВ -->
+  <section id="screen-legend" class="screen">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 3px;">Все ходы Chess.com + новинка Tricky ✨</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:13.5px;">
+          Расшифровка всех значков из анализатора партий и живого тренера.
+        </div>
+      </div>
+    </div>
+    <div class="legend-grid" id="legendGrid"></div>
+  </section>
+</main>
+
+<!-- Модалка конца партии -->
+<div class="modal-bg" id="gameOverModal">
+  <div class="modal-box">
+    <div style="font-size:52px;" id="goEmoji">🏆</div>
+    <h2 id="goTitle" style="margin:6px 0 4px;">Партия окончена!</h2>
+    <p id="goDesc" style="color:var(--muted); font-weight:700; margin:0 0 16px;"></p>
+    <div style="display:flex; flex-direction:column; gap:9px;">
+      <button class="btn btn-green" onclick="openLastGameAnalysis()">🔍 Анализировать партию</button>
+      <button class="btn btn-blue" onclick="rematchGame()">🔄 Реванш</button>
+      <button class="btn btn-gray" onclick="closeModal('gameOverModal'); switchTab('bots');">🏠 К выбору бота</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка превращения -->
+<div class="modal-bg" id="promoModal">
+  <div class="modal-box">
+    <h2 style="margin:0;">В кого превратим пешку? 👑</h2>
+    <div class="promo-choices" id="promoChoices"></div>
+  </div>
+</div>
+
+<!-- Модалка движка -->
+<div class="modal-bg" id="engineModal">
+  <div class="modal-box" style="text-align:left;">
+    <h2 style="margin:0 0 8px;">⚙️ Статус Stockfish</h2>
+    <p id="engineModalText" style="font-size:14px; color:var(--muted); font-weight:700; line-height:1.45;"></p>
+    <button class="btn btn-green" style="width:100%; margin-top:10px;" onclick="closeModal('engineModal')">Понял!</button>
+  </div>
+</div>
+
+<div id="toastWrap"></div>
+
+<script>
+/* =========================================================
+   1. КРАСИВЫЕ НАРИСОВАННЫЕ SVG ФИГУРЫ (3 СТИЛЯ, 100% ВАЛИДНЫЙ XML)
+========================================================= */
+function makePieceSVG(type, palette) {
+  const { body1, body2, body3, stroke, accent, hi, shadow } = palette;
+  const defs = `
+    <defs>
+      <linearGradient id="gBody" x1="15%" y1="5%" x2="85%" y2="95%">
+        <stop offset="0%" stop-color="${body1}"/>
+        <stop offset="55%" stop-color="${body2}"/>
+        <stop offset="100%" stop-color="${body3}"/>
+      </linearGradient>
+      <radialGradient id="gOrb" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="${hi}"/>
+        <stop offset="55%" stop-color="${body1}"/>
+        <stop offset="100%" stop-color="${body3}"/>
+      </radialGradient>
+      <linearGradient id="gBase" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="${body3}"/>
+        <stop offset="32%" stop-color="${body1}"/>
+        <stop offset="70%" stop-color="${body2}"/>
+        <stop offset="100%" stop-color="${body3}"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="50" cy="91" rx="34" ry="5" fill="${shadow}"/>
+  `;
+  const st = `stroke="${stroke}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"`;
+  const innerSt = `stroke="${accent}" stroke-width="2.6" stroke-linecap="round" fill="none"`;
+
+  let shape = '';
+  if (type === 'P') {
+    shape = `
+      <path d="M26 86 C26 77 35 72 38 66 C34 62 34 55 41 51 L59 51 C66 55 66 62 62 66 C65 72 74 77 74 86 Z" fill="url(#gBody)" ${st}/>
+      <rect x="22" y="83" width="56" height="8" rx="4" fill="url(#gBase)" ${st}/>
+      <rect x="33" y="47" width="34" height="8" rx="4" fill="url(#gBase)" ${st}/>
+      <circle cx="50" cy="32" r="16" fill="url(#gOrb)" ${st}/>
+      <path d="M41 25 C43 21 48 20 52 21" stroke="${hi}" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.85"/>
+      <path d="M36 78 Q50 75 64 78" ${innerSt} opacity="0.65"/>
+    `;
+  } else if (type === 'R') {
+    shape = `
+      <path d="M27 83 L32 39 L68 39 L73 83 Z" fill="url(#gBody)" ${st}/>
+      <path d="M23 39 L23 19 L35 19 L35 28 L44 28 L44 19 L56 19 L56 28 L65 28 L65 19 L77 19 L77 39 L68 44 L32 44 Z" fill="url(#gBody)" ${st}/>
+      <rect x="20" y="81" width="60" height="10" rx="4.5" fill="url(#gBase)" ${st}/>
+      <path d="M27 75 L73 75" ${st}/>
+      <path d="M33 44 L67 44" ${innerSt}/>
+      <path d="M40 53 L40 69 M50 53 L50 69 M60 53 L60 69" ${innerSt} opacity="0.55"/>
+      <path d="M27 24 L31 24" stroke="${hi}" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+    `;
+  } else if (type === 'N') {
+    shape = `
+      <path d="M24 85 C25 65 36 53 41 44 C35 46 27 50 22 48 C17 46 16 39 20 34 C24 29 31 24 35 20 C35 14 40 10 46 12 C50 13 53 16 55 19 C66 21 76 32 78 51 C79 64 76 76 74 85 Z" fill="url(#gBody)" ${st}/>
+      <path d="M55 19 C63 23 70 34 71 48 C72 60 69 72 67 82" stroke="${accent}" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.75"/>
+      <path d="M43 44 C49 41 53 43 54 49 C55 56 49 64 40 73" stroke="${stroke}" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <circle cx="37" cy="29" r="3.4" fill="${stroke}"/>
+      <circle cx="36" cy="28" r="1.2" fill="${hi}"/>
+      <circle cx="23" cy="41" r="1.8" fill="${stroke}"/>
+      <path d="M44 16 C48 16 51 18 53 21" stroke="${hi}" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.8"/>
+      <rect x="20" y="81" width="60" height="10" rx="4.5" fill="url(#gBase)" ${st}/>
+    `;
+  } else if (type === 'B') {
+    shape = `
+      <path d="M26 83 C29 73 35 66 37 59 C27 51 29 33 45 20 L55 20 C71 33 73 51 63 59 C65 66 71 73 74 83 Z" fill="url(#gBody)" ${st}/>
+      <circle cx="50" cy="14" r="6.5" fill="url(#gOrb)" ${st}/>
+      <path d="M52 28 L63 40" stroke="${stroke}" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M43 40 L57 40 M50 33 L50 48" ${innerSt}/>
+      <rect x="31" y="57" width="38" height="8" rx="4" fill="url(#gBase)" ${st}/>
+      <path d="M31 74 Q50 70 69 74" ${innerSt} opacity="0.65"/>
+      <rect x="21" y="81" width="58" height="10" rx="4.5" fill="url(#gBase)" ${st}/>
+      <path d="M39 29 C35 36 35 44 39 50" stroke="${hi}" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.8"/>
+    `;
+  } else if (type === 'Q') {
+    shape = `
+      <path d="M26 83 L30 68 L17 31 L34 50 L36 22 L49 48 L50 18 L51 48 L64 22 L66 50 L83 31 L70 68 L74 83 Z" fill="url(#gBody)" ${st}/>
+      <circle cx="15" cy="27" r="5.5" fill="url(#gOrb)" ${st}/>
+      <circle cx="35" cy="18" r="5.5" fill="url(#gOrb)" ${st}/>
+      <circle cx="50" cy="14" r="6" fill="url(#gOrb)" ${st}/>
+      <circle cx="65" cy="18" r="5.5" fill="url(#gOrb)" ${st}/>
+      <circle cx="85" cy="27" r="5.5" fill="url(#gOrb)" ${st}/>
+      <rect x="26" y="65" width="48" height="8" rx="4" fill="url(#gBase)" ${st}/>
+      <circle cx="50" cy="69" r="3" fill="${accent}"/>
+      <circle cx="38" cy="69" r="2.2" fill="${accent}"/>
+      <circle cx="62" cy="69" r="2.2" fill="${accent}"/>
+      <rect x="20" y="81" width="60" height="10" rx="4.5" fill="url(#gBase)" ${st}/>
+    `;
+  } else if (type === 'K') {
+    shape = `
+      <path d="M50 8 L50 26 M42 15 L58 15" stroke="${stroke}" stroke-width="7.5" stroke-linecap="round"/>
+      <path d="M50 9 L50 25 M43 15 L57 15" stroke="${body1}" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M26 83 L29 66 C16 58 14 37 26 30 C35 25 45 31 50 40 C55 31 65 25 74 30 C86 37 84 58 71 66 L74 83 Z" fill="url(#gBody)" ${st}/>
+      <path d="M50 38 L50 66" ${st}/>
+      <path d="M30 37 C23 41 23 53 31 59" stroke="${hi}" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.75"/>
+      <path d="M70 37 C77 41 77 53 69 59" ${innerSt} opacity="0.65"/>
+      <rect x="26" y="64" width="48" height="8.5" rx="4" fill="url(#gBase)" ${st}/>
+      <rect x="20" y="81" width="60" height="10" rx="4.5" fill="url(#gBase)" ${st}/>
+    `;
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}${shape}</svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+const PIECE_SETS = {
+  art: {
+    w: { body1: '#fffdf8', body2: '#efe5d1', body3: '#cbbba0', stroke: '#2c231c', accent: '#b09a78', hi: '#ffffff', shadow: 'rgba(0,0,0,0.22)' },
+    b: { body1: '#646d7d', body2: '#393f4b', body3: '#1f232a', stroke: '#111317', accent: '#9ba6ba', hi: '#c5cfe0', shadow: 'rgba(0,0,0,0.34)' }
+  },
+  gold: {
+    w: { body1: '#fff6d6', body2: '#f3c65f', body3: '#c48a20', stroke: '#3d2508', accent: '#96620c', hi: '#ffffff', shadow: 'rgba(0,0,0,0.25)' },
+    b: { body1: '#53456b', body2: '#2d233d', body3: '#161021', stroke: '#0c0814', accent: '#d6a84a', hi: '#a994cc', shadow: 'rgba(0,0,0,0.36)' }
+  },
+  neo: {
+    w: { body1: '#ffffff', body2: '#f4f4f4', body3: '#dcdcdc', stroke: '#1c1c1c', accent: '#9e9e9e', hi: '#ffffff', shadow: 'rgba(0,0,0,0.20)' },
+    b: { body1: '#525252', body2: '#2e2e2e', body3: '#181818', stroke: '#0d0d0d', accent: '#bdbdbd', hi: '#8c8c8c', shadow: 'rgba(0,0,0,0.34)' }
+  }
+};
+
+let currentPieceSet = 'art';
+const PIECE_URI = {};
+function rebuildPieceURIs() {
+  const pal = PIECE_SETS[currentPieceSet] || PIECE_SETS.art;
+  for (const c of ['w', 'b']) {
+    for (const t of ['P', 'R', 'N', 'B', 'Q', 'K']) {
+      PIECE_URI[c + t] = makePieceSVG(t, pal[c]);
+    }
+  }
+}
+rebuildPieceURIs();
+
+function applyPieceSet(name) {
+  currentPieceSet = name;
+  rebuildPieceURIs();
+  renderBoard(false);
+}
+
+/* =========================================================
+   2. ПРИЯТНЫЕ ДЕРЕВЯННЫЕ ЗВУКИ (WEB AUDIO)
+========================================================= */
+let soundEnabled = true;
+const AudioFX = {
+  ctx: null,
+  noiseBuf: null,
+  init() {
+    if (!soundEnabled) return false;
+    try {
+      if (!this.ctx) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return false;
+        this.ctx = new C();
+        const len = Math.floor(this.ctx.sampleRate * 0.12);
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return true;
+    } catch { return false; }
+  },
+  woodTap(freq = 560, thud = 155, gain = 0.34, delay = 0) {
+    if (!this.init()) return;
+    const now = this.ctx.currentTime + delay;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(freq, now);
+    filt.Q.setValueAtTime(2.3, now);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(gain, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+    src.connect(filt); filt.connect(ng); ng.connect(this.ctx.destination);
+    src.start(now);
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(thud, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.05);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(gain * 0.72, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(og); og.connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.06);
+  },
+  chime(freq, dur = 0.22, vol = 0.085, delay = 0) {
+    if (!this.init()) return;
+    const now = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(now); o.stop(now + dur + 0.02);
+  },
+  move() { this.woodTap(580, 155, 0.34, 0); },
+  capture() {
+    this.woodTap(1120, 205, 0.28, 0);
+    this.woodTap(440, 130, 0.38, 0.024);
+  },
+  castle() {
+    this.woodTap(560, 150, 0.3, 0);
+    this.woodTap(650, 168, 0.32, 0.095);
+  },
+  check() {
+    this.woodTap(680, 175, 0.34, 0);
+    this.chime(659.25, 0.22, 0.075, 0.02);
+    this.chime(987.77, 0.26, 0.055, 0.03);
+  },
+  brilliant() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.chime(f, 0.32, 0.085, i * 0.07));
+  },
+  blunder() {
+    this.chime(293.66, 0.2, 0.08, 0);
+    this.chime(220.0, 0.34, 0.085, 0.14);
+  },
+  win() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.chime(f, 0.38, 0.1, i * 0.095));
+  }
+};
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundToggle').textContent = soundEnabled ? '🔊 Звук: Вкл' : '🔇 Звук: Выкл';
+  if (soundEnabled) AudioFX.move();
+}
+
+/* =========================================================
+   3. КЛАССИФИКАЦИЯ ХОДОВ CHESS.COM (+ TRICKY 2026)
+========================================================= */
+const MOVE_TYPES = {
+  brilliant: { key:'brilliant', name:'Блестящий ход', sym:'!!', color:'#1baca6', desc:'Редкая жертва или тактика, которая сохраняет или улучшает позицию, когда движок изначально не ожидал такого решения.' },
+  great:     { key:'great', name:'Великолепный ход', sym:'!', color:'#5c8bb0', desc:'Единственное сильное продолжение в критический момент, которое переворачивает или спасает партию.' },
+  best:      { key:'best', name:'Лучший ход', sym:'★', color:'#81b64c', desc:'Сильнейший вариант по оценке движка в данной позиции.' },
+  excellent: { key:'excellent', name:'Отличный ход', sym:'👍', color:'#96bc4b', desc:'Сильное продолжение, близкое к первому выбору движка (часто не единственное хорошее).' },
+  good:      { key:'good', name:'Хороший ход', sym:'✓', color:'#8fa876', desc:'Рабочий ход без серьёзных проблем, но уступающий лучшим.' },
+  book:      { key:'book', name:'Книга / Теория', sym:'📖', color:'#c79d63', desc:'Стандартный дебютный ход по базе теории.' },
+  tricky:    { key:'tricky', name:'Хитрый ход (Tricky)', sym:'🎭', color:'#9b5de5', desc:'НОВИНКА Chess.com! Не идеальный ход по движку, но создаёт коварную угрозу или ловушку для соперника.' },
+  inaccuracy:{ key:'inaccuracy', name:'Неточность', sym:'?!', color:'#f7c631', desc:'Мелкая уступка, которая чуть портит оценку, но обычно не ломает партию.' },
+  mistake:   { key:'mistake', name:'Ошибка', sym:'?', color:'#e68a2e', desc:'Заметное ухудшение позиции, которым соперник может воспользоваться.' },
+  miss:      { key:'miss', name:'Упущенный шанс', sym:'✕', color:'#ee6b5b', desc:'Был выигрышный тактический удар или наказание соперника, но шанс ушёл.' },
+  blunder:   { key:'blunder', name:'Зевок', sym:'??', color:'#ca3431', desc:'Грубый просчёт: потеря фигуры, упущенный мат или резкий разворот оценки партии.' }
+};
+
+/* =========================================================
+   4. 18 БОТОВ ПО ЛИГАМ + 4 УРОВНЯ ТРЕНЕРА
+========================================================= */
+const BOTS = [
+  {
+    id:'sanya', tier:'⭐ Свои пацаны (Секретное ЭЛО)', name:'Саня', ava:'🤪', bg:'#7c3aed',
+    hiddenElo:true, realElo:400, special:true, styleTag:'Хаос и отвага', style:'chaotic',
+    skill:0, depth:2, blunderRate:0.58,
+    desc:'Тот самый Саня. ЭЛО скрыто. Обожает раннего ферзя, загадочные жертвы и легендарное «я мискликнул».',
+    secretNote:'🕵️ СЕКРЕТ: Реальный ЭЛО Сани — ровно 400! Но тсс, он уверен, что играет на КМС.',
+    lines:{
+      start:['Погнали! Ща я тебя за три хода закрою!', 'Ну давай, показывай свою теорию, умник!'],
+      move:['Опа, ход гения! (сам не понял зачем)', 'Ферзь пошёл наводить суету!', 'Короче сюда, красиво стоит.', 'Ты точно к этому не готовился!'],
+      capture:['Сюдааа! Забираю!', 'Ам! Не оставляй так фигуры!'],
+      chat:['Да я просто поддаюсь сначала, чтобы интересно было!', 'Хватит болтать, ходи давай!', 'Если проиграю — это мышка лагает!'],
+      win:['АХАХА Я ГРОССМЕЙСТЕР! Скринь быстрее!', 'Легчайшая для Сани!'],
+      loss:['Читы 100%, я видел как Stockfish моргнул!', 'Да у меня пинг, го реванш!']
+    }
+  },
+  {
+    id:'artem', tier:'⭐ Свои пацаны (Секретное ЭЛО)', name:'Артём', ava:'⚛️', bg:'#0284c7',
+    hiddenElo:true, realElo:1500, special:true, styleTag:'Квантовый стратег', style:'tactical',
+    skill:9, depth:9, blunderRate:0.05,
+    desc:'Личный бот-двойник. ЭЛО засекречено, но внутри плотный расчёт, тактика и минимум подарков.',
+    secretNote:'⚛️ СЕКРЕТ: Реальный ЭЛО Артёма — 1500! Считает варианты и моментально наказывает за зевки.',
+    lines:{
+      start:['Дебют по теории, потом тактика. Поехали!', 'Посмотрим, кто глубже посчитает позицию.'],
+      move:['Контроль центра решает.', 'Улучшаю худшую фигуру.', 'Проверь поля — там скрытая тактика.', 'Спокойно зажимаю позицию.'],
+      capture:['Забираю материал, лишним не будет.', 'Спасибо за подарок!'],
+      chat:['Хорошая партия получается, позиция острая.', 'Считай на два хода глубже, тут есть нюанс.', 'После партии обязательно загляни в анализ!'],
+      win:['Расчёт сошёлся до конца. ГГ!', 'Хорошая игра, заходи в Game Review!'],
+      loss:['Красиво переиграл, респект!', 'Мощно! Даже я не ждал такого ресурса.']
+    }
+  },
+  {
+    id:'barsik', tier:'🐣 Лига новичков (250 – 800 ЭЛО)', name:'Кот Барсик', ava:'🐱', bg:'#f59e0b',
+    realElo:250, styleTag:'Лапкой по доске', style:'randomish', skill:0, depth:1, blunderRate:0.78,
+    desc:'Просто сидит на клавиатуре и двигает то, что блестит. Идеально для первой победы.',
+    lines:{ start:['Мяу! *уронил коня со стола*'], move:['Мур... *двинул лапой*', 'Мяу?'], capture:['Цап!'], chat:['Мур-мяу! 🐾'], win:['МЯУ! (кот тебя обыграл 💀)'], loss:['*ушёл спать на батарею*'] }
+  },
+  {
+    id:'dima', tier:'🐣 Лига новичков (250 – 800 ЭЛО)', name:'Школьник Дима', ava:'🎒', bg:'#10b981',
+    realElo:500, styleTag:'Фанат детского мата', style:'aggressive', skill:1, depth:2, blunderRate:0.48,
+    desc:'Выучил детский мат на перемене и пытается поставить его в каждой партии.',
+    lines:{ start:['Ща детский мат поставлю, смотри!'], move:['Ой, а ты защитил f7?', 'Ну тогда ферзём сюда!'], capture:['Ес, съел!'], chat:['А правда что конь может перепрыгивать?'], win:['Йес! Всем в классе расскажу!'], loss:['Эээ, нечестно, я ещё не доучил!'] }
+  },
+  {
+    id:'boris', tier:'🐣 Лига новичков (250 – 800 ЭЛО)', name:'Боря-Новичок', ava:'🐣', bg:'#16a34a',
+    realElo:650, styleTag:'Осторожный', style:'passive', skill:2, depth:3, blunderRate:0.35,
+    desc:'Старается не зевать, но боится вскрывать центр и путается в связках.',
+    lines:{ start:['Привет! Давай спокойную партию.'], move:['Вроде безопасно...', 'Укрепляю пешки.'], capture:['О, бесхозная фигура!'], chat:['Мне бы до эндшпиля дожить...'], win:['Ура, получилось!'], loss:['Классная комбинация, буду учиться!'] }
+  },
+  {
+    id:'zina', tier:'🐣 Лига новичков (250 – 800 ЭЛО)', name:'Баба Зина', ava:'👵', bg:'#ec4899',
+    realElo:800, styleTag:'Вяжет забор из пешек', style:'solid', skill:3, depth:4, blunderRate:0.27,
+    desc:'Выстраивает уютный забор из пешек и угощает пирожками, пока ты ищешь прорыв.',
+    lines:{ start:['Садись, милок, чайку налила!'], move:['Пешечка к пешечке — ровненько!', 'Куда ж ты спешишь-то?'], capture:['Ой, заберу к себе в сундучок!'], chat:['Не суетись, внучок, думай головой.'], win:['Вот так-то, старая школа!'], loss:['Умничка какой, держи пирожок!'] }
+  },
+  {
+    id:'kirill', tier:'🔥 Любители (950 – 1400 ЭЛО)', name:'Стример Кирилл', ava:'🎧', bg:'#8b5cf6',
+    realElo:950, styleTag:'Гамбиты ради контента', style:'aggressive', skill:4, depth:5, blunderRate:0.22,
+    desc:'Жертвует пешки и фигуры ради хайпа в чате. Весёлый и непредсказуемый.',
+    lines:{ start:['Чат, залетаем в катку! Всем ку!'], move:['ГАМБИТ ДЛЯ КОНТЕНТА!', 'Чат, это блестящий или зевок?'], capture:['Сюда лут!'], chat:['Подписывайтесь на канал, ставьте лайк!'], win:['В НАРЕЗКУ! ИЗЗИ!'], loss:['Чат, меня заснайпили!'] }
+  },
+  {
+    id:'vika', tier:'🔥 Любители (950 – 1400 ЭЛО)', name:'Вика-Берсерк', ava:'🔥', bg:'#ea580c',
+    realElo:1100, styleTag:'Бешеная атака', style:'aggressive', skill:6, depth:6, blunderRate:0.16,
+    desc:'Защита для слабаков. Гонит пешки на твоего короля с 5-го хода.',
+    lines:{ start:['Готовь короля, сейчас будет жарко! 🔥'], move:['Вперёд на штурм!', 'Линии вскрываются — мне это нравится!'], capture:['Бам! Минус защитник!'], chat:['Скучно сидеть в защите, давай рубиться!'], win:['Атака прошла как по нотам!'], loss:['Ладно, отбился... в следующий раз не уйдёшь!'] }
+  },
+  {
+    id:'oleg', tier:'🔥 Любители (950 – 1400 ЭЛО)', name:'Таксист Олег', ava:'🚕', bg:'#ca8a04',
+    realElo:1250, styleTag:'Хитрые вилки и ловушки', style:'tactical', skill:7, depth:7, blunderRate:0.12,
+    desc:'Знает все объездные пути и подлые вилки конём. Не моргай!',
+    lines:{ start:['Пристёгивайся, погнали с ветерком!'], move:['А тут коротенькая дорожка есть...', 'Смотри за конём, я предупредил!'], capture:['Опа, за проезд передаём!'], chat:['Так-то я в шахматы для души, а так бизнес свой!'], win:['Приехали! Конечная!'], loss:['Ну ты шустрый, объехал меня!'] }
+  },
+  {
+    id:'pylesos', tier:'🔥 Любители (950 – 1400 ЭЛО)', name:'Робот-Пылесос', ava:'🛸', bg:'#0891b2',
+    realElo:1400, styleTag:'Пылесосит пешки', style:'solid', skill:8, depth:8, blunderRate:0.08,
+    desc:'Методично собирает все незащищённые пешки и никогда не тильтует.',
+    lines:{ start:['Бззз... Начинаю уборку доски.'], move:['Обнаружена слабая пешка.', 'Оптимизация маршрута...'], capture:['*всосал фигуру*'], chat:['Бип-буп. Чистота — залог победы.'], win:['Уборка завершена. Доска чиста.'], loss:['Ошибка: застрял в проводах...'] }
+  },
+  {
+    id:'neo', tier:'⚔️ Клубные бойцы (1650 – 2000 ЭЛО)', name:'Хакер Нео', ava:'💻', bg:'#059669',
+    realElo:1650, styleTag:'Нестандартные дебюты', style:'tactical', skill:11, depth:10, blunderRate:0.04,
+    desc:'Ломает твои привычные дебюты странными фланговыми ударами и острой тактикой.',
+    lines:{ start:['Выбирай красную таблетку — играем остро.'], move:['Ты видишь доску, а я вижу матрицу.', 'Неожиданный вектор атаки.'], capture:['Объект удалён из памяти.'], chat:['Никакой ложки нет. Только тактика.'], win:['Система взломана.'], loss:['Хм... достойный патч.'] }
+  },
+  {
+    id:'valera', tier:'⚔️ Клубные бойцы (1650 – 2000 ЭЛО)', name:'Дед Валера', ava:'🧔', bg:'#92400e',
+    realElo:1850, styleTag:'Железный эндшпиль', style:'positional', skill:13, depth:11, blunderRate:0.02,
+    desc:'40 лет играет в парке на лавочке. Душит в равных позициях и пьёт чай из термоса.',
+    lines:{ start:['Садись, раскидаем партийку на интерес.'], move:['Тише едешь — дальше будешь.', 'Слабенькие у тебя поля, ох слабенькие...'], capture:['В эндшпиле эта пешка решит всё.'], chat:['Молодёжь нынче спешит, а шахматы любят тишину.'], win:['Опыт не пропьёшь!'], loss:['Снимаю кепку, крепко играешь!'] }
+  },
+  {
+    id:'anna', tier:'⚔️ Клубные бойцы (1650 – 2000 ЭЛО)', name:'Леди Анна', ava:'👸', bg:'#be185d',
+    realElo:2000, styleTag:'Холодный позиционный пресс', style:'positional', skill:14, depth:11, blunderRate:0.01,
+    desc:'Кандидат в мастера. Лишает тебя контригры и методично доводит перевес до победы.',
+    lines:{ start:['Посмотрим, как ты держишь давление.'], move:['Твои фигуры задыхаются.', 'Безупречная гармония.'], capture:['Точный размен в мою пользу.'], chat:['Терпение и структура всегда бьют хаос.'], win:['Чистая техника.'], loss:['Браво, ты нашёл отличный контрудар!'] }
+  },
+  {
+    id:'viktor', tier:'👑 Мастера и Боссы (2200 – 3200 ЭЛО)', name:'IM Виктор', ava:'🦊', bg:'#d97706',
+    realElo:2200, styleTag:'Мастер тактических жертв', style:'aggressive', skill:16, depth:12, blunderRate:0,
+    desc:'Международный мастер. Чует жертву качества за пять ходов до её появления.',
+    lines:{ start:['Любишь счёт вариантов? Сейчас проверим!'], move:['Считай внимательно, тут форсировано.', 'Инициатива дороже пешки.'], capture:['Всё по расчёту.'], chat:['Не верь мне на слово — проверяй каждый шах.'], win:['Красивая тактика, правда?'], loss:['Вау, ты реально всё посчитал!'] }
+  },
+  {
+    id:'max', tier:'👑 Мастера и Боссы (2200 – 3200 ЭЛО)', name:'GM Макс', ava:'🕶️', bg:'#1d4ed8',
+    realElo:2450, styleTag:'Гроссмейстер-универсал', style:'gm', skill:18, depth:13, blunderRate:0,
+    desc:'Сильный гроссмейстер. Ошибок почти не делает, слабые ходы наказывает мгновенно.',
+    lines:{ start:['Проверим твою подготовку.'], move:['Давление нарастает.', 'Перехватываю ключевые линии.'], capture:['Закономерный перевес.'], chat:['На таком уровне один темп решает партию.'], win:['Техничная реализация.'], loss:['Ты точно не с подсказками сидишь? Респект!'] }
+  },
+  {
+    id:'samurai', tier:'👑 Мастера и Боссы (2200 – 3200 ЭЛО)', name:'Самурай Кэн', ava:'🥷', bg:'#475569',
+    realElo:2700, styleTag:'Хирургическая точность', style:'gm', skill:19, depth:13, blunderRate:0,
+    desc:'Элитный супергроссмейстер. Один неверный ход — и катана отсекает ферзя.',
+    lines:{ start:['Поклон. Пусть победит сильнейший.'], move:['Тихий ход — самый острый клинок.', 'Твоя защита дала трещину.'], capture:['Точный удар.'], chat:['Спокойствие ума — путь к победе.'], win:['Партия завершена.'], loss:['Ты превзошёл мастера.'] }
+  },
+  {
+    id:'megabrain', tier:'👑 Мастера и Боссы (2200 – 3200 ЭЛО)', name:'Мега-Мозг', ava:'🧠', bg:'#6d28d9',
+    realElo:2950, styleTag:'Кибер-интеллект', style:'god', skill:20, depth:14, blunderRate:0,
+    desc:'Видит маты за 8 ходов и играет почти по первой линии движка.',
+    lines:{ start:['Анализ твоего стиля завершён. Начинаем.'], move:['Вероятность моей победы растёт.', 'Неочевидный компьютерный ресурс.'], capture:['Оптимальный обмен.'], chat:['Твои нейроны стараются, это похвально.'], win:['Математически неизбежно.'], loss:['Аномалия... обновляю базу данных.'] }
+  },
+  {
+    id:'god', tier:'👑 Мастера и Боссы (2200 – 3200 ЭЛО)', name:'Стокфиш-Бог', ava:'🤖', bg:'#b91c1c',
+    realElo:3200, styleTag:'Полная мощь движка', style:'god', skill:20, depth:15, blunderRate:0,
+    desc:'Чистый Stockfish без ограничений. Дожить до 35-го хода — уже легендарное достижение.',
+    lines:{ start:['Инициализация. Шансы человека: 0.01%.'], move:['Первая линия.', 'Позиция решена.', 'Мат приближается.'], capture:['Материал оптимизирован.'], chat:['Эмоции не влияют на оценку позиции.'], win:['Логичный финал.'], loss:['КРИТИЧЕСКАЯ ОШИБКА. ЧЕЛОВЕК ПОБЕДИЛ.'] }
+  }
+];
+
+const COACHES = [
+  {
+    id:'coach1', name:'Тренер Миша (Лвл 1)', ava:'🧑‍🏫', bg:'#16a34a',
+    realElo:800, skill:2, depth:4, blunderRate:0.32,
+    coachLevel:1, maxUndo:99, autoArrowOnBlunder:true,
+    styleTag:'Добрый бро-наставник', tone:'friendly',
+    desc:'Идеально для старта (800 ЭЛО). Безлимитные отмены, объясняет всё простым языком, сам рисует подсказку при зевке и шутит!'
+  },
+  {
+    id:'coach2', name:'Тренер Елена (Лвл 2)', ava:'👩‍🏫', bg:'#0284c7',
+    realElo:1400, skill:8, depth:8, blunderRate:0.08,
+    coachLevel:2, maxUndo:5, autoArrowOnBlunder:true,
+    styleTag:'Клубный стратег', tone:'smart',
+    desc:'Средний уровень (1400 ЭЛО). Учит планам, развитию и тактике, 5 отмен, подсказывает идеи без спойлеров.'
+  },
+  {
+    id:'coach3', name:'Тренер Виктор (Лвл 3)', ava:'🦊', bg:'#d97706',
+    realElo:1900, skill:13, depth:11, blunderRate:0.02,
+    coachLevel:3, maxUndo:2, autoArrowOnBlunder:false,
+    styleTag:'Тактический зверь', tone:'sharp',
+    desc:'Продвинутый спарринг (1900 ЭЛО). Жёстко наказывает за зевки, 2 отмены, объясняет тонкости счёта.'
+  },
+  {
+    id:'coach4', name:'Гроссмейстер Борис (Лвл 4)', ava:'🧐', bg:'#7c2d12',
+    realElo:2350, skill:17, depth:12, blunderRate:0,
+    coachLevel:4, maxUndo:1, autoArrowOnBlunder:false,
+    styleTag:'Строгий профи', tone:'strict',
+    desc:'Элитный разбор (2350 ЭЛО). Всего 1 отмена, требовательный и честный разбор каждого темпа и слабости.'
+  }
+];
+
+const OPENING_BOOK = {
+  'e4':'Королевская пешка', 'e4 e5':'Открытый дебют', 'e4 e5 Nf3':'Дебют королевского коня',
+  'e4 e5 Nf3 Nc6':'Дебют королевского коня', 'e4 e5 Nf3 Nc6 Bc4':'Итальянская партия',
+  'e4 e5 Nf3 Nc6 Bc4 Bc5':'Итальянская (Тишайшая)', 'e4 e5 Nf3 Nc6 Bc4 Nf6':'Защита двух коней',
+  'e4 e5 Nf3 Nc6 Bb5':'Испанская партия', 'e4 e5 Nf3 Nc6 Bb5 a6':'Испанская (Защита Морфи)',
+  'e4 e5 Nf3 Nc6 d4':'Шотландская партия', 'e4 e5 Nf3 Nf6':'Русская партия',
+  'e4 e5 f4':'Королевский гамбит', 'e4 e5 Nc3':'Венская партия',
+  'e4 c5':'Сицилианская защита', 'e4 c5 Nf3':'Сицилианская защита', 'e4 c5 Nf3 d6':'Сицилианская (Найдорф/Дракон)',
+  'e4 c5 Nf3 Nc6':'Сицилианская защита', 'e4 c5 Nf3 e6':'Сицилианская защита',
+  'e4 e6':'Французская защита', 'e4 e6 d4 d5':'Французская защита',
+  'e4 c6':'Защита Каро-Канн', 'e4 c6 d4 d5':'Защита Каро-Канн',
+  'e4 d5':'Скандинавская защита', 'e4 d5 exd5 Qxd5':'Скандинавская защита',
+  'e4 Nf6':'Защита Алехина', 'd4':'Дебют ферзевой пешки', 'd4 d5':'Закрытый дебют',
+  'd4 d5 c4':'Ферзевый гамбит', 'd4 d5 c4 e6':'Отказанный ферзевый гамбит',
+  'd4 d5 c4 c6':'Славянская защита', 'd4 d5 c4 dxc4':'Принятый ферзевый гамбит',
+  'd4 d5 Bf4':'Лондонская система', 'd4 Nf6':'Индийская защита',
+  'd4 Nf6 c4 g6':'Староиндийская защита', 'd4 Nf6 c4 e6':'Защита Нимцовича',
+  'd4 Nf6 Bf4':'Лондонская система', 'c4':'Английское начало', 'Nf3':'Дебют Рети'
+};
+
+const VARIANTS_FEN = {
+  standard: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+  noqueens: 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1',
+  horde:    'rnbqkbnr/pppppppp/8/8/4PP2/PPPPPPPP/PPPPPPPP/3QK3 w kq - 0 1',
+  knights:  '1n1qk1n1/pppppppp/8/8/8/8/PPPPPPPP/1B1QK1B1 w - - 0 1'
+};
+
+/* =========================================================
+   5. STOCKFISH ENGINE MANAGER (ЧИСТЫЙ UCI С READYOK СИНХРОНИЗАЦИЕЙ)
+========================================================= */
+class EngineManager {
+  constructor() {
+    this.worker = null;
+    this.mode = 'init';
+    this.queue = Promise.resolve();
+    this.listeners = [];
+  }
+
+  async init() {
+    setEngineUI('loading', 'Запуск Stockfish 19...');
+    if (await this.tryLocalStockfish19()) {
+      this.mode = 'local19';
+      setEngineUI('ok', 'Stockfish 19 (Твой локальный)');
+      return;
+    }
+    const cdns = [
+      'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js',
+      'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'
+    ];
+    for (const url of cdns) {
+      if (await this.tryCdnStockfish(url)) {
+        this.mode = 'cdn';
+        setEngineUI('cdn', 'Stockfish UCI (Онлайн)');
+        return;
+      }
+    }
+    this.mode = 'fallback';
+    setEngineUI('err', 'Оффлайн-резерв');
+  }
+
+  tryLocalStockfish19() {
+    return new Promise((resolve) => {
+      try {
+        if (location.protocol === 'file:') return resolve(false);
+        const w = new Worker('./stockfish-19.js');
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) { done = true; try { w.terminate(); } catch {} resolve(false); }
+        }, 12000);
+        w.onerror = () => {
+          if (!done) { done = true; clearTimeout(timer); try { w.terminate(); } catch {} resolve(false); }
+        };
+        w.onmessage = (e) => {
+          const line = String(e.data || '');
+          if (line.includes('uciok') && !done) {
+            done = true; clearTimeout(timer);
+            this.attachWorker(w);
+            resolve(true);
+          }
+        };
+        w.postMessage('uci');
+      } catch { resolve(false); }
+    });
+  }
+
+  tryCdnStockfish(url) {
+    return new Promise(async (resolve) => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return resolve(false);
+        const code = await res.text();
+        const blobUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+        const w = new Worker(blobUrl);
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) { done = true; try { w.terminate(); } catch {} resolve(false); }
+        }, 6500);
+        w.onerror = () => {
+          if (!done) { done = true; clearTimeout(timer); try { w.terminate(); } catch {} resolve(false); }
+        };
+        w.onmessage = (e) => {
+          const line = String(e.data || '');
+          if (line.includes('uciok') && !done) {
+            done = true; clearTimeout(timer);
+            this.attachWorker(w);
+            resolve(true);
+          }
+        };
+        w.postMessage('uci');
+      } catch { resolve(false); }
+    });
+  }
+
+  attachWorker(w) {
+    this.worker = w;
+    this.worker.onmessage = (e) => {
+      const line = String(e.data || '');
+      for (const fn of [...this.listeners]) fn(line);
+    };
+  }
+
+  send(cmd) { if (this.worker) this.worker.postMessage(cmd); }
+
+  newGame() {
+    if (this.worker) {
+      this.send('stop');
+      this.send('ucinewgame');
+    }
+  }
+
+  waitReady(timeoutMs = 3000) {
+    if (!this.worker) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        this.listeners = this.listeners.filter(f => f !== onLine);
+        resolve();
+      };
+      const onLine = (line) => { if (line.trim() === 'readyok') finish(); };
+      const t = setTimeout(finish, timeoutMs);
+      this.listeners.push(onLine);
+      this.send('isready');
+    });
+  }
+
+  evaluate(fen, opts = {}) {
+    const task = () => this._runEval(fen, opts);
+    this.queue = this.queue.then(task, task);
+    return this.queue;
+  }
+
+  async _runEval(fen, { depth = 10, multipv = 1, skill = 20, elo = null, movetime = null } = {}) {
+    if (!this.worker) return fallbackEvaluate(fen, multipv);
+
+    // Проверка на уже завершённую позицию (мат/пат) — не гоняем движок впустую
+    const checkG = new Chess(fen);
+    if (checkG.game_over()) {
+      const mate = checkG.in_checkmate() ? (checkG.turn() === 'w' ? -1 : 1) : null;
+      const cp = mate ? (mate > 0 ? 10000 : -10000) : 0;
+      return { bestMove: '(none)', lines: [{ uci: '', whiteCp: cp, whiteMate: mate }] };
+    }
+
+    // Гарантированно сбрасываем прошлый поиск и ждём readyok
+    this.send('stop');
+    this.send(`setoption name MultiPV value ${multipv}`);
+    this.send(`setoption name Skill Level value ${skill}`);
+    if (elo && elo >= 1320 && elo <= 3000) {
+      this.send('setoption name UCI_LimitStrength value true');
+      this.send(`setoption name UCI_Elo value ${elo}`);
+    } else {
+      this.send('setoption name UCI_LimitStrength value false');
+    }
+    await this.waitReady(2500);
+
+    return new Promise((resolve) => {
+      const lines = {};
+      const sideToMove = fen.split(' ')[1];
+      let finished = false;
+
+      const finish = (bestMove) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        this.listeners = this.listeners.filter(f => f !== onLine);
+        const sorted = Object.keys(lines).sort((a,b) => Number(a) - Number(b)).map(k => lines[k]);
+        if (!sorted.length && bestMove && bestMove !== '(none)') {
+          sorted.push({ uci: bestMove, whiteCp: 0, whiteMate: null });
+        }
+        resolve({ bestMove: bestMove || sorted[0]?.uci || '(none)', lines: sorted });
+      };
+
+      const onLine = (line) => {
+        if (line.startsWith('info ') && line.includes(' pv ') && line.includes(' score ')) {
+          const mpv = line.match(/multipv (\d+)/);
+          const idx = mpv ? parseInt(mpv[1], 10) : 1;
+          const cpM = line.match(/score cp (-?\d+)/);
+          const mateM = line.match(/score mate (-?\d+)/);
+          const pvM = line.match(/ pv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+          if (!pvM) return;
+          let cp = 0, mate = null;
+          if (mateM) {
+            mate = parseInt(mateM[1], 10);
+            cp = mate > 0 ? 10000 - mate * 10 : -10000 - mate * 10;
+          } else if (cpM) {
+            cp = parseInt(cpM[1], 10);
+          }
+          const whiteCp = sideToMove === 'w' ? cp : -cp;
+          const whiteMate = mate === null ? null : (sideToMove === 'w' ? mate : -mate);
+          lines[idx] = { uci: pvM[1], whiteCp, whiteMate };
+        }
+        if (line.startsWith('bestmove ')) {
+          finish(line.split(' ')[1]);
+        }
+      };
+
+      const timer = setTimeout(() => {
+        this.send('stop');
+        setTimeout(() => finish(lines[1]?.uci || '(none)'), 350);
+      }, 9000);
+
+      this.listeners.push(onLine);
+      this.send(`position fen ${fen}`);
+      this.send(movetime ? `go movetime ${movetime}` : `go depth ${depth}`);
+    });
+  }
+}
+
+function fallbackEvaluate(fen, multipv = 1) {
+  const g = new Chess(fen);
+  const moves = g.moves({ verbose: true });
+  const vals = { p:100, n:320, b:330, r:500, q:900, k:0 };
+  const evalB = (ch) => {
+    if (ch.in_checkmate()) return ch.turn() === 'w' ? -9900 : 9900;
+    if (ch.in_draw()) return 0;
+    let s = 0;
+    for (const r of ch.board()) for (const p of r) if (p) s += (p.color === 'w' ? 1 : -1) * vals[p.type];
+    return s;
+  };
+  const scored = moves.map(m => {
+    g.move(m);
+    const sc = evalB(g) + (Math.random() * 14 - 7);
+    g.undo();
+    return { uci: m.from + m.to + (m.promotion || ''), whiteCp: Math.round(sc), whiteMate: null };
+  });
+  scored.sort((a,b) => g.turn() === 'w' ? b.whiteCp - a.whiteCp : a.whiteCp - b.whiteCp);
+  return { bestMove: scored[0]?.uci || '(none)', lines: scored.slice(0, Math.max(1, multipv)) };
+}
+
+const engine = new EngineManager();
+function setEngineUI(state, text) {
+  document.getElementById('engineDot').className = 'dot ' + (state === 'ok' ? 'ok' : state === 'cdn' ? 'cdn' : state === 'err' ? 'err' : '');
+  document.getElementById('engineStatus').textContent = text;
+}
+function openEngineInfo() {
+  const txt = {
+    local19: '✅ Подключён твой локальный Stockfish 19 (stockfish-19.js + stockfish-19.wasm)! Работает на полную прямо из твоего репозитория.',
+    cdn: '🌐 Сейчас работает Stockfish UCI из сети. Чтобы работал твой Stockfish 19, проверь что рядом с index.html лежат stockfish-19.js и stockfish-19.wasm (версия lite-single).',
+    fallback: '⚠️ Нет интернета и не найден локальный stockfish-19.js.'
+  }[engine.mode] || 'Загружается движок...';
+  document.getElementById('engineModalText').textContent = txt;
+  document.getElementById('engineModal').classList.add('open');
+}
+
+/* =========================================================
+   6. СОСТОЯНИЕ ИГРЫ, СЕССИЙ, ПКМ-СТРЕЛОК И DRAG & DROP
+========================================================= */
+let chess = new Chess();
+let currentBot = BOTS[0];
+let isCoachMode = false;
+let playerColor = 'w';
+let boardFlipped = false;
+let selectedSq = null;
+let selectedMoves = []; // полные verbose-ходы для выбранной фигуры
+let gameActive = false;
+let botThinking = false;
+let pendingPromo = null;
+let undoLeft = 99;
+let liveBadges = {};
+let moveHistoryFens = [];
+let moveHistoryUci = [];
+let moveHistorySan = [];
+let lastGameRecord = null;
+let clockInterval = null;
+let clocks = { w: 0, b: 0 };
+let activeTabName = 'bots';
+let lastEvalState = { whiteCp: 0, whiteMate: null };
+let secretClicks = {};
+let lastCoachInfo = null;
+let gameSessionId = 0;     // защита от гонок асинхронных вызовов
+let analysisSessionId = 0; // защита от наложения анализов
+
+// Стрелки и подсветки
+let engineArrows = [];
+let userArrows = [];
+let userHighlights = {};
+let rmbDrag = null;
+let lmbDrag = null;
+
+// Анализ
+let inAnalysisMode = false;
+let reviewData = null;
+let reviewIdx = 0;
+
+/* =========================================================
+   7. ИНИЦИАЛИЗАЦИЯ И ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+========================================================= */
+function initApp() {
+  renderBots();
+  renderCoaches();
+  renderLegend();
+  renderArchive();
+  buildBoardDOM();
+  setupBoardPointerEvents();
+  engine.init();
+
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement?.tagName === 'INPUT') return;
+    if (!inAnalysisMode) return;
+    if (e.key === 'ArrowLeft') stepAnalysis(reviewIdx - 1);
+    if (e.key === 'ArrowRight') stepAnalysis(reviewIdx + 1);
+    if (e.key === 'Home') stepAnalysis(0);
+    if (e.key === 'End') stepAnalysis(reviewData.fens.length - 1);
+  });
+}
+
+function switchTab(tab) {
+  activeTabName = tab;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  const idxMap = { bots:0, coach:1, play:2, archive:3, legend:4 };
+  document.querySelectorAll('.nav-tab')[idxMap[tab]]?.classList.add('active');
+  if (tab === 'archive') renderArchive();
+  if (tab !== 'play' && inAnalysisMode) {
+    analysisSessionId++; // останавливаем фоновый анализ при уходе с доски
+  }
+}
+
+function applyTheme(theme) {
+  const r = document.documentElement;
+  const themes = {
+    classic: ['#eeeed2', '#769656'],
+    pyshma:  ['#e0f2fe', '#2b7a78'],
+    wood:    ['#f0d9b5', '#b58863'],
+    ocean:   ['#dee3e6', '#567c99'],
+    neon:    ['#e5dcf5', '#5b3a99']
+  };
+  const [l, d] = themes[theme] || themes.classic;
+  r.style.setProperty('--sq-light', l);
+  r.style.setProperty('--sq-dark', d);
+}
+
+// Красивое превращение UCI хода ("e1g1", "g1f3") в читаемый SAN ("O-O", "Nf3")
+function uciToSan(fen, uci) {
+  if (!uci || uci.length < 4) return '—';
+  try {
+    const tmp = new Chess(fen);
+    const obj = { from: uci.slice(0,2), to: uci.slice(2,4) };
+    if (uci.length === 5) obj.promotion = uci[4];
+    const m = tmp.move(obj);
+    if (m) return m.san;
+  } catch {}
+  return uci.slice(0,2).toUpperCase() + '→' + uci.slice(2,4).toUpperCase();
+}
+
+function renderBots() {
+  const container = document.getElementById('botTiersContainer');
+  const tiers = [...new Set(BOTS.map(b => b.tier))];
+  container.innerHTML = tiers.map(tier => {
+    const cards = BOTS.filter(b => b.tier === tier).map(b => `
+      <div class="bot-card ${b.special ? 'special' : ''}">
+        <div class="bot-top">
+          <div class="bot-avatar" style="background:${b.bg};" onclick="clickSecretAvatar('${b.id}')" title="Кликни 5 раз для секрета">
+            ${b.ava}
+          </div>
+          <div>
+            <div class="bot-name">${b.name}</div>
+            <div class="bot-elo ${b.hiddenElo ? 'hidden-elo' : ''}">
+              ${b.hiddenElo ? 'ЭЛО: ??? (Скрыто)' : 'ЭЛО: ' + b.realElo}
+            </div>
+          </div>
+        </div>
+        <div class="bot-style-tag">⚡ ${b.styleTag}</div>
+        <div class="bot-desc">${b.desc}</div>
+        <button class="btn btn-green btn-sm" onclick="startBotGame('${b.id}')">⚔️ Играть</button>
+      </div>
+    `).join('');
+    return `<div class="tier-title">${tier}</div><div class="bot-grid">${cards}</div>`;
+  }).join('');
+}
+
+function renderCoaches() {
+  document.getElementById('coachGrid').innerHTML = COACHES.map(c => `
+    <div class="bot-card">
+      <div class="bot-top">
+        <div class="bot-avatar" style="background:${c.bg};">${c.ava}</div>
+        <div>
+          <div class="bot-name">${c.name}</div>
+          <div class="bot-elo">ЭЛО: ${c.realElo}</div>
+        </div>
+      </div>
+      <div class="bot-style-tag">🎓 ${c.styleTag}</div>
+      <div class="bot-desc">${c.desc}</div>
+      <button class="btn btn-blue" onclick="startCoachGame('${c.id}')">🎓 Начать тренировку</button>
+    </div>
+  `).join('');
+}
+
+function renderLegend() {
+  document.getElementById('legendGrid').innerHTML = Object.values(MOVE_TYPES).map(t => `
+    <div class="legend-card">
+      <div class="sum-icon" style="background:${t.color}; width:34px; height:34px; font-size:15px;">${t.sym}</div>
+      <div>
+        <div class="font-toon" style="font-size:16.5px; color:${t.color};">${t.name}</div>
+        <div style="font-size:13px; color:var(--muted); font-weight:700; margin-top:2px;">${t.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function clickSecretAvatar(id) {
+  const bot = BOTS.find(b => b.id === id);
+  if (!bot?.secretNote) return;
+  secretClicks[id] = (secretClicks[id] || 0) + 1;
+  if (secretClicks[id] === 5) {
+    secretClicks[id] = 0;
+    showToast('🔓 Секрет раскрыт!', bot.secretNote);
+    AudioFX.brilliant();
+  }
+}
+
+function showRandomFact() {
+  const facts = [
+    '«Лучший способ проиграть — зевнуть ферзя и сказать, что это гамбит» — Саня (400 ЭЛО).',
+    'Рокироваться можно как ходом короля на 2 клетки, так и прямо кликом или перетаскиванием короля на свою ладью!',
+    'Взятие на проходе подсвечивается кольцом взятия, как обычный удар пешкой.',
+    'На доске можно рисовать Г-образные стрелки для коня правой кнопкой мыши! Shift/Ctrl/Alt меняют цвет.'
+  ];
+  showToast('🎲 Мудрость дня', facts[Math.floor(Math.random() * facts.length)]);
+}
+
+function showToast(title, text) {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<div class="font-toon" style="color:#ffd166; font-size:15px;">${title}</div><div style="font-size:13px; font-weight:700; color:#e5e0d8; margin-top:2px;">${text}</div>`;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; }, 3800);
+  setTimeout(() => el.remove(), 4200);
+}
+
+/* =========================================================
+   8. ЖИВОЙ ЧАТ С ТРЕНЕРОМ И БОТАМИ
+========================================================= */
+function clearChat() { document.getElementById('chatFeed').innerHTML = ''; }
+
+function addChatMsg({ sender = 'bot', ava, name, badgeHtml = '', text }) {
+  const feed = document.getElementById('chatFeed');
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + (sender === 'user' ? 'user' : 'bot');
+  div.innerHTML = `
+    <div class="chat-ava">${ava}</div>
+    <div class="chat-bubble">
+      <div class="chat-author"><span>${name}</span>${badgeHtml}</div>
+      <div>${text}</div>
+    </div>
+  `;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function renderQuickChips() {
+  const box = document.getElementById('quickChips');
+  if (inAnalysisMode) { box.innerHTML = ''; return; }
+  const chips = isCoachMode
+    ? [
+        { label: '🎯 Какой план?', q: 'plan' },
+        { label: '🤔 Почему так?', q: 'why' },
+        { label: '⚠️ Где угроза?', q: 'threat' },
+        { label: '💡 Намёк', q: 'nudge' },
+        { label: '📖 Дебют', q: 'opening' }
+      ]
+    : [
+        { label: '😎 Неплохо!', q: 'compliment' },
+        { label: '🔥 Го рубиться!', q: 'taunt' },
+        { label: '😅 Ой-ой...', q: 'oops' }
+      ];
+  box.innerHTML = chips.map(c => `<button class="chip" type="button" onclick="quickChatAction('${c.q}', '${c.label}')">${c.label}</button>`).join('');
+}
+
+function handleChatSubmit(e) {
+  e.preventDefault();
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  addChatMsg({ sender: 'user', ava: '😎', name: 'Ты', text });
+  respondToPlayerMessage(text);
+}
+
+function quickChatAction(code, label) {
+  addChatMsg({ sender: 'user', ava: '😎', name: 'Ты', text: label });
+  if (isCoachMode) {
+    respondCoachQuestion(code);
+  } else {
+    const replies = {
+      compliment: ['Спасибо, стараюсь!', 'О, респект! Но не расслабляйся.'],
+      taunt: currentBot.lines?.chat || ['Ну давай, посмотрим кто кого!'],
+      oops: ['Ага, попался! 😁', 'Ошибочка вышла? Бывает!']
+    };
+    setTimeout(() => {
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: pickLine(replies[code]) });
+    }, 260);
+  }
+}
+
+async function respondToPlayerMessage(rawText) {
+  const t = rawText.toLowerCase();
+  if (!isCoachMode) {
+    setTimeout(() => {
+      let rep = pickLine(currentBot.lines?.chat, 'Интересная мысль, но давай лучше походим!');
+      if (t.includes('эло') || t.includes('рейтинг')) {
+        rep = currentBot.hiddenElo ? 'Моё ЭЛО засекречено! 🤫 Сам догадайся по игре.' : `Мой рейтинг ${currentBot.realElo} ЭЛО!`;
+      } else if (t.includes('привет') || t.includes('ку')) {
+        rep = 'Ку! Удачи за доской!';
+      }
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: rep });
+    }, 280);
+    return;
+  }
+
+  if (t.includes('план') || t.includes('делать') || t.includes('идея')) return respondCoachQuestion('plan');
+  if (t.includes('почему') || t.includes('ошибка') || t.includes('зевок')) return respondCoachQuestion('why');
+  if (t.includes('угроз') || t.includes('опасн') || t.includes('висит')) return respondCoachQuestion('threat');
+  if (t.includes('намёк') || t.includes('намек') || t.includes('куда') || t.includes('ход') || t.includes('помог')) return respondCoachQuestion('nudge');
+  if (t.includes('дебют') || t.includes('начал')) return respondCoachQuestion('opening');
+  if (t.includes('кто выигрывает') || t.includes('оценка') || t.includes('перевес')) return respondCoachQuestion('eval');
+  if (t.includes('привет') || t.includes('ку')) {
+    addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: 'Ку! Спрашивай про план, угрозы, дебют или проси намёк в любой момент!' });
+    return;
+  }
+  return respondCoachQuestion('plan');
+}
+
+function inspectPositionForCoach(g, side) {
+  const opp = side === 'w' ? 'b' : 'w';
+  const pieceNames = { p:'пешка', n:'конь', b:'слон', r:'ладья', q:'ферзь', k:'король' };
+  const vals = { p:1, n:3, b:3, r:5, q:9, k:0 };
+
+  let matDiff = 0, undeveloped = 0, totalPieces = 0;
+  const backRank = side === 'w' ? '1' : '8';
+  for (const f of 'abcdefgh') {
+    for (let r = 1; r <= 8; r++) {
+      const p = g.get(f + r);
+      if (!p) continue;
+      if (p.type !== 'p' && p.type !== 'k') totalPieces++;
+      matDiff += (p.color === side ? 1 : -1) * vals[p.type];
+      if (p.color === side && (p.type === 'n' || p.type === 'b') && String(r) === backRank) undeveloped++;
+    }
+  }
+
+  const hanging = [];
+  const fenParts = g.fen().split(' ');
+  const testFen = `${fenParts[0]} ${opp} - - 0 1`;
+  try {
+    const tmp = new Chess(testFen);
+    for (const m of tmp.moves({ verbose: true })) {
+      if (m.captured && m.captured !== 'p') {
+        hanging.push(`${pieceNames[m.captured]} на ${m.to.toUpperCase()}`);
+      }
+    }
+  } catch {}
+
+  const phase = moveHistorySan.length < 14 ? 'opening' : (totalPieces <= 6 ? 'endgame' : 'middlegame');
+  return { matDiff, undeveloped, hanging: [...new Set(hanging)], phase };
+}
+
+async function respondCoachQuestion(kind) {
+  const info = inspectPositionForCoach(chess, playerColor);
+  const opening = getCurrentOpeningName(moveHistorySan);
+
+  if (kind === 'opening') {
+    const txt = opening.startsWith('📖')
+      ? `Мы сейчас в дебюте: ${opening.replace('📖 ', '')}. Главная задача — развить коней и слонов, занять центр и сделать рокировку.`
+      : 'Мы уже вышли из стандартной теории — теперь всё решает понимание позиции и счёт вариантов!';
+    addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: txt });
+    return;
+  }
+
+  if (kind === 'why') {
+    if (!lastCoachInfo) {
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: 'Сделай ход, и я подробно разберу, чем он хорош или опасен!' });
+      return;
+    }
+    const best = lastCoachInfo.bestSan || 'другой активный ход';
+    const txt = lastCoachInfo.isGood
+      ? `Твой последний ход ${lastCoachInfo.san} был реально сильным! Он держит позицию и не отдаёт инициативу (движок тоже рассматривал ${best}).`
+      : `После ${lastCoachInfo.san} оценка просела. Сильнее было пойти ${best} — так ты сохранял контроль и не давал мне контригру.`;
+    addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: txt });
+    return;
+  }
+
+  if (kind === 'threat') {
+    if (chess.in_check()) {
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: 'Сейчас тебе ШАХ! Сначала спасай короля — уйди, закройся или забери атакующую фигуру.' });
+    } else if (info.hanging.length) {
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: `Осторожно! Под атакой сейчас: ${info.hanging.slice(0,2).join(', ')}. Проверь, защищены ли они!` });
+    } else {
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: 'Прямо сейчас ничего крупного не висит, но следи за шахами, вилками и открытыми линиями!' });
+    }
+    return;
+  }
+
+  if (kind === 'eval') {
+    const sign = playerColor === 'w' ? 1 : -1;
+    const sc = lastEvalState.whiteCp * sign;
+    let verdict = 'Позиция примерно равная — всё впереди!';
+    if (sc > 180) verdict = `У тебя отличный перевес (+${(sc/100).toFixed(1)})! Меняй фигуры и аккуратно дожимай.`;
+    else if (sc > 60) verdict = `У тебя чуть лучше (+${(sc/100).toFixed(1)}) — продолжай давить!`;
+    else if (sc < -180) verdict = `Сейчас тяжело (${(sc/100).toFixed(1)}), но не сдавайся — ищи осложнения и контратаку!`;
+    else if (sc < -60) verdict = `У меня небольшой перевес (${(sc/100).toFixed(1)}), играй поточнее в защите.`;
+    addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: verdict });
+    return;
+  }
+
+  if (kind === 'nudge') {
+    if (!gameActive || chess.turn() !== playerColor) {
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: 'Подожди секунду, сейчас не твой ход!' });
+      return;
+    }
+    const mySess = gameSessionId;
+    const res = await engine.evaluate(chess.fen(), { depth: 10, multipv: 1, skill: 20 });
+    if (mySess !== gameSessionId) return;
+    if (res.bestMove && res.bestMove.length >= 4) {
+      const fromSq = res.bestMove.slice(0, 2);
+      const p = chess.get(fromSq);
+      const pMap = { p:'пешкой', n:'конём', b:'слоном', r:'ладьёй', q:'ферзём', k:'королём' };
+      addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: `Дам намёк без спойлера: присмотрись к ходу ${p ? pMap[p.type] : 'фигурой'} с клетки ${fromSq.toUpperCase()}! 👀` });
+    }
+    return;
+  }
+
+  let planTxt = '';
+  if (info.hanging.length) planTxt = `Первым делом проверь безопасность: ${info.hanging[0]} под атакой! `;
+  if (info.phase === 'opening') {
+    planTxt += info.undeveloped > 1
+      ? `У тебя ещё ${info.undeveloped} лёгкие фигуры на начальной линии — выводи коней и слонов в бой и делай рокировку!`
+      : 'Дебют почти закончен! Соедини ладьи и поставь их на открытые вертикали.';
+  } else if (info.phase === 'endgame') {
+    planTxt += 'Мы в эндшпиле! Здесь король — боевая фигура, веди его в центр и толкай проходные пешки.';
+  } else {
+    planTxt += info.matDiff > 1
+      ? 'Ты впереди по материалу! Ищи выгодные размены фигур, чтобы упростить позицию и спокойно победить.'
+      : info.matDiff < -1
+        ? 'По материалу чуть отстаёшь — избегай пустых разменов, ищи острую тактику и атаку на короля!'
+        : 'Середина игры: найди самую пассивную свою фигуру и переведи её на активное поле ближе к центру.';
+  }
+  addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: planTxt });
+}
+
+/* =========================================================
+   9. СТАРТ ПАРТИИ
+========================================================= */
+function startBotGame(botId) {
+  currentBot = BOTS.find(b => b.id === botId);
+  isCoachMode = false;
+  undoLeft = 99;
+  setupNewGame();
+}
+
+function startCoachGame(coachId) {
+  currentBot = COACHES.find(c => c.id === coachId);
+  isCoachMode = true;
+  undoLeft = currentBot.maxUndo;
+  setupNewGame();
+}
+
+function setupNewGame() {
+  gameSessionId++;
+  analysisSessionId++;
+  inAnalysisMode = false;
+  reviewData = null;
+  lastCoachInfo = null;
+  engine.newGame();
+
+  document.getElementById('analysisBox').style.display = 'none';
+  document.getElementById('analysisControls').style.display = 'none';
+  document.getElementById('playControls').style.display = 'flex';
+  document.getElementById('chatControlsWrap').style.display = 'flex';
+  document.getElementById('evalWrap').classList.toggle('visible', isCoachMode);
+
+  const colorOpt = document.getElementById('optColor').value;
+  playerColor = colorOpt === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : colorOpt;
+  boardFlipped = (playerColor === 'b');
+
+  const variant = document.getElementById('optVariant').value;
+  chess = new Chess(VARIANTS_FEN[variant] || VARIANTS_FEN.standard);
+
+  selectedSq = null;
+  selectedMoves = [];
+  engineArrows = [];
+  userArrows = [];
+  userHighlights = {};
+  liveBadges = {};
+  moveHistoryFens = [chess.fen()];
+  moveHistoryUci = [];
+  moveHistorySan = [];
+  gameActive = true;
+  botThinking = false;
+  lastEvalState = { whiteCp: 0, whiteMate: null };
+
+  clearInterval(clockInterval);
+  const secs = parseInt(document.getElementById('optTime').value, 10);
+  clocks = { w: secs, b: secs };
+  if (secs > 0) clockInterval = setInterval(tickClock, 1000);
+
+  document.getElementById('modeBadge').textContent = isCoachMode
+    ? `🎓 Тренер • Лвл ${currentBot.coachLevel}`
+    : `⚔️ Против ${currentBot.name}`;
+  document.getElementById('btnUndo').textContent = isCoachMode ? `↩️ Отмена (${undoLeft})` : '↩️ Отмена';
+
+  clearChat();
+  renderQuickChips();
+  addChatMsg({
+    sender: 'bot', ava: currentBot.ava, name: currentBot.name,
+    text: isCoachMode
+      ? `Привет! Я ${currentBot.name}. Разбираю каждый ход и отвечаю на вопросы — жми кнопки ниже или пиши в чат!`
+      : pickLine(currentBot.lines?.start, 'Погнали играть!')
+  });
+
+  updatePlayerBars();
+  updateEvalBar(0, null);
+  switchTab('play');
+  renderBoard(false);
+  renderMoveList();
+
+  if (chess.turn() !== playerColor) {
+    const sId = gameSessionId;
+    setTimeout(() => { if (sId === gameSessionId) makeBotMove(); }, 450);
+  }
+}
+
+function rematchGame() {
+  closeModal('gameOverModal');
+  setupNewGame();
+}
+
+function updatePlayerBars() {
+  const oppElo = currentBot.hiddenElo ? 'ЭЛО: ??? (Скрыто)' : `ЭЛО: ${currentBot.realElo}`;
+  const oppColor = playerColor === 'w' ? 'b' : 'w';
+  const oppData = { ava: currentBot.ava, name: currentBot.name, sub: `${oppElo} • ${currentBot.styleTag}`, col: oppColor };
+  const meData  = { ava: '😎', name: 'Ты', sub: playerColor === 'w' ? 'Играешь Белыми' : 'Играешь Чёрными', col: playerColor };
+
+  const topColor = boardFlipped ? 'w' : 'b';
+  const top = (oppColor === topColor) ? oppData : meData;
+  const bot = (top === oppData) ? meData : oppData;
+
+  document.getElementById('topAva').textContent = top.ava;
+  document.getElementById('topName').textContent = top.name;
+  document.getElementById('topSub').textContent = top.sub;
+  document.getElementById('botAva').textContent = bot.ava;
+  document.getElementById('botName').textContent = bot.name;
+  document.getElementById('botSub').textContent = bot.sub;
+  updateClocksUI(top.col, bot.col);
+}
+
+function tickClock() {
+  if (!gameActive || activeTabName !== 'play') return;
+  const t = chess.turn();
+  clocks[t]--;
+  if (clocks[t] <= 0) {
+    clocks[t] = 0;
+    endGame(t === playerColor ? 'loss' : 'win', 'Время вышло! ⏰');
+  }
+  updatePlayerBars();
+}
+
+function fmtTime(sec) {
+  const opt = parseInt(document.getElementById('optTime').value, 10);
+  if (opt === 0) return '∞';
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function updateClocksUI(topCol, botCol) {
+  const tc = document.getElementById('topClock');
+  const bc = document.getElementById('botClock');
+  const timed = parseInt(document.getElementById('optTime').value, 10) > 0;
+  tc.textContent = fmtTime(clocks[topCol]);
+  bc.textContent = fmtTime(clocks[botCol]);
+  tc.className = 'clock' + (gameActive && chess.turn() === topCol ? ' active-turn' : '') + (timed && clocks[topCol] < 20 ? ' low' : '');
+  bc.className = 'clock' + (gameActive && chess.turn() === botCol ? ' active-turn' : '') + (timed && clocks[botCol] < 20 ? ' low' : '');
+}
+
+function pickLine(arr, def = '') {
+  if (!arr || !arr.length) return def;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/* =========================================================
+   10. ДОСКА, РОКИРОВКА (ВСЕ СПОСОБЫ), EN PASSANT, DRAG & DROP, ПКМ
+========================================================= */
+function buildBoardDOM() {
+  const grid = document.getElementById('boardGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const sq = document.createElement('div');
+    sq.className = 'sq';
+    sq.dataset.idx = i;
+    grid.appendChild(sq);
+  }
+}
+
+function sqNameFromVisual(idx) {
+  const r = Math.floor(idx / 8), c = idx % 8;
+  const file = boardFlipped ? 7 - c : c;
+  const rank = boardFlipped ? r + 1 : 8 - r;
+  return 'abcdefgh'[file] + rank;
+}
+
+function visualCoordsFromSq(sq) {
+  const file = 'abcdefgh'.indexOf(sq[0]);
+  const rank = parseInt(sq[1], 10);
+  return {
+    col: boardFlipped ? 7 - file : file,
+    row: boardFlipped ? rank - 1 : 8 - rank
+  };
+}
+
+function sqFromClientPoint(clientX, clientY) {
+  const rect = document.getElementById('boardGrid').getBoundingClientRect();
+  const c = Math.floor(((clientX - rect.left) / rect.width) * 8);
+  const r = Math.floor(((clientY - rect.top) / rect.height) * 8);
+  if (c < 0 || c > 7 || r < 0 || r > 7) return null;
+  return sqNameFromVisual(r * 8 + c);
+}
+
+// Ищет легальный ход из selectedMoves, учитывая РОКИРОВКУ кликом/перетаскиванием НА ЛАДЬЮ!
+function resolveTargetMove(targetSq) {
+  if (!selectedSq || !selectedMoves.length) return null;
+
+  // 1) Прямое совпадение клетки назначения (включая g1/c1/g8/c8 и взятие на проходе!)
+  const direct = selectedMoves.find(m => m.to === targetSq);
+  if (direct) return direct;
+
+  // 2) Рокировка кликом/перетаскиванием короля на свою ладью (e1->h1, e1->a1, e8->h8, e8->a8)
+  const king = chess.get(selectedSq);
+  if (king && king.type === 'k') {
+    const rank = king.color === 'w' ? '1' : '8';
+    if (targetSq === 'h' + rank) {
+      const ks = selectedMoves.find(m => m.flags.includes('k'));
+      if (ks) return ks;
+    }
+    if (targetSq === 'a' + rank) {
+      const qs = selectedMoves.find(m => m.flags.includes('q'));
+      if (qs) return qs;
+    }
+  }
+  return null;
+}
+
+function getRmbColor(e) {
+  if (e.shiftKey) return { arrow: 'rgba(115, 194, 70, 0.88)', hl: 'rgba(115, 194, 70, 0.68)' };
+  if (e.ctrlKey)  return { arrow: 'rgba(235, 87, 87, 0.88)',  hl: 'rgba(235, 87, 87, 0.68)' };
+  if (e.altKey)   return { arrow: 'rgba(56, 163, 241, 0.88)', hl: 'rgba(56, 163, 241, 0.68)' };
+  return { arrow: 'rgba(255, 170, 0, 0.88)', hl: 'rgba(235, 97, 80, 0.72)' };
+}
+
+function setupBoardPointerEvents() {
+  const shell = document.getElementById('boardShell');
+  shell.addEventListener('contextmenu', e => e.preventDefault());
+
+  shell.addEventListener('pointerdown', (e) => {
+    const sq = sqFromClientPoint(e.clientX, e.clientY);
+    if (!sq) return;
+
+    // ПКМ: рисование стрелок и подсветка
+    if (e.button === 2) {
+      const pal = getRmbColor(e);
+      rmbDrag = { startSq: sq, curSq: sq, arrowColor: pal.arrow, hlColor: pal.hl };
+      renderArrows();
+      return;
+    }
+
+    // ЛКМ
+    if (e.button === 0) {
+      if (userArrows.length || Object.keys(userHighlights).length) {
+        userArrows = [];
+        userHighlights = {};
+        renderSquaresOnly();
+        renderArrows();
+      }
+
+      if (inAnalysisMode || !gameActive || botThinking || chess.turn() !== playerColor) return;
+
+      // Сначала проверяем: не ход ли это выбранной фигурой (включая рокировку на ладью!)
+      const targetMove = resolveTargetMove(sq);
+      if (targetMove) {
+        attemptMoveObj(targetMove, true);
+        return;
+      }
+
+      const piece = chess.get(sq);
+      if (piece && piece.color === playerColor) {
+        const wasSame = (selectedSq === sq);
+        selectedSq = sq;
+        selectedMoves = chess.moves({ square: sq, verbose: true });
+        renderSquaresOnly();
+
+        const node = document.querySelector(`.piece-node[data-sq="${sq}"]`);
+        if (node) {
+          lmbDrag = { sq, node, startX: e.clientX, startY: e.clientY, moved: false, wasSame };
+        }
+      } else {
+        selectedSq = null;
+        selectedMoves = [];
+        renderSquaresOnly();
+      }
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (rmbDrag) {
+      const sq = sqFromClientPoint(e.clientX, e.clientY);
+      if (sq && sq !== rmbDrag.curSq) {
+        rmbDrag.curSq = sq;
+        renderArrows();
+      }
+      return;
+    }
+
+    if (lmbDrag) {
+      const dx = e.clientX - lmbDrag.startX;
+      const dy = e.clientY - lmbDrag.startY;
+      if (!lmbDrag.moved && Math.hypot(dx, dy) > 5) {
+        lmbDrag.moved = true;
+        lmbDrag.node.classList.remove('animating');
+        lmbDrag.node.classList.add('dragging');
+      }
+      if (lmbDrag.moved) {
+        const rect = document.getElementById('boardGrid').getBoundingClientRect();
+        const sqW = rect.width / 8;
+        const x = e.clientX - rect.left - sqW / 2;
+        const y = e.clientY - rect.top - sqW / 2;
+        lmbDrag.node.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      }
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (rmbDrag && e.button === 2) {
+      const endSq = sqFromClientPoint(e.clientX, e.clientY) || rmbDrag.curSq;
+      if (endSq === rmbDrag.startSq) {
+        if (userHighlights[endSq]) delete userHighlights[endSq];
+        else userHighlights[endSq] = rmbDrag.hlColor;
+        renderSquaresOnly();
+      } else if (endSq) {
+        const idx = userArrows.findIndex(a => a.from === rmbDrag.startSq && a.to === endSq);
+        if (idx >= 0) userArrows.splice(idx, 1);
+        else userArrows.push({ from: rmbDrag.startSq, to: endSq, color: rmbDrag.arrowColor });
+      }
+      rmbDrag = null;
+      renderArrows();
+      return;
+    }
+
+    if (lmbDrag && e.button === 0) {
+      const drag = lmbDrag;
+      lmbDrag = null;
+      if (drag.moved) {
+        drag.node.classList.remove('dragging');
+        const dropSq = sqFromClientPoint(e.clientX, e.clientY);
+        const targetMove = dropSq ? resolveTargetMove(dropSq) : null;
+        if (targetMove) {
+          attemptMoveObj(targetMove, false);
+        } else {
+          const pos = visualCoordsFromSq(drag.sq);
+          drag.node.classList.add('animating');
+          drag.node.style.transform = `translate3d(${pos.col * 100}%, ${pos.row * 100}%, 0)`;
+        }
+      } else if (drag.wasSame) {
+        // Повторный короткий клик по той же фигуре снимает выделение
+        selectedSq = null;
+        selectedMoves = [];
+        renderSquaresOnly();
+      }
+    }
+  });
+}
+
+function clearUserAnnotations() {
+  userArrows = [];
+  userHighlights = {};
+  renderSquaresOnly();
+  renderArrows();
+}
+
+function attemptMoveObj(moveObj, animate) {
+  if (moveObj.flags.includes('p')) {
+    openPromoModal(moveObj.from, moveObj.to, animate);
+    return;
+  }
+  executePlayerMove(moveObj.from, moveObj.to, null, animate);
+}
+
+function renderSquaresOnly() {
+  const displayChess = inAnalysisMode ? new Chess(reviewData.fens[reviewIdx]) : chess;
+  const cells = document.getElementById('boardGrid').children;
+
+  let lastFrom = null, lastTo = null;
+  if (inAnalysisMode && reviewIdx > 0) {
+    const u = reviewData.ucis[reviewIdx - 1];
+    if (u) { lastFrom = u.slice(0,2); lastTo = u.slice(2,4); }
+  } else if (!inAnalysisMode && moveHistoryUci.length > 0) {
+    const u = moveHistoryUci[moveHistoryUci.length - 1];
+    lastFrom = u.slice(0,2); lastTo = u.slice(2,4);
+  }
+
+  let checkSq = null;
+  if (displayChess.in_check()) {
+    const turn = displayChess.turn();
+    for (const f of 'abcdefgh') {
+      for (let r = 1; r <= 8; r++) {
+        const p = displayChess.get(f + r);
+        if (p && p.type === 'k' && p.color === turn) checkSq = f + r;
+      }
+    }
+  }
+
+  // Быстрые карты подсказок для выбранной фигуры
+  const targetMap = {};
+  const castleRookSqs = new Set();
+  if (!inAnalysisMode && selectedSq && selectedMoves.length) {
+    const king = displayChess.get(selectedSq);
+    for (const m of selectedMoves) {
+      targetMap[m.to] = m;
+      if (king && king.type === 'k') {
+        const rank = king.color === 'w' ? '1' : '8';
+        if (m.flags.includes('k')) castleRookSqs.add('h' + rank);
+        if (m.flags.includes('q')) castleRookSqs.add('a' + rank);
+      }
+    }
+  }
+
+  for (let i = 0; i < 64; i++) {
+    const cell = cells[i];
+    const sq = sqNameFromVisual(i);
+    cell.dataset.sq = sq;
+    const r = Math.floor(i / 8), c = i % 8;
+    const isLight = (r + c) % 2 === 0;
+
+    cell.className = 'sq ' + (isLight ? 'light' : 'dark');
+    if (sq === lastFrom || sq === lastTo) cell.classList.add('last-move');
+    if (!inAnalysisMode && sq === selectedSq) cell.classList.add('selected');
+    if (sq === checkSq) cell.classList.add('in-check');
+
+    let inner = '';
+    if (userHighlights[sq]) {
+      inner += `<div class="sq-rc-hl" style="background:${userHighlights[sq]};"></div>`;
+    }
+    if (c === 0) inner += `<span class="coord coord-rank">${sq[1]}</span>`;
+    if (r === 7) inner += `<span class="coord coord-file">${sq[0]}</span>`;
+
+    if (!inAnalysisMode) {
+      if (targetMap[sq]) {
+        const m = targetMap[sq];
+        // Для обычного взятия И для взятия на проходе (flag 'e') показываем кольцо взятия!
+        const isCap = m.flags.includes('c') || m.flags.includes('e');
+        inner += isCap ? `<div class="hint-ring"></div>` : `<div class="hint-dot"></div>`;
+      } else if (castleRookSqs.has(sq)) {
+        inner += `<div class="hint-castle"></div>`;
+      }
+    }
+    cell.innerHTML = inner;
+  }
+}
+
+function renderBoard(animInfo = false) {
+  renderSquaresOnly();
+
+  const displayChess = inAnalysisMode ? new Chess(reviewData.fens[reviewIdx]) : chess;
+  const layer = document.getElementById('piecesLayer');
+  layer.innerHTML = '';
+
+  const animNodes = [];
+
+  for (const f of 'abcdefgh') {
+    for (let r = 1; r <= 8; r++) {
+      const sq = f + r;
+      const p = displayChess.get(sq);
+      if (!p) continue;
+
+      const node = document.createElement('div');
+      node.className = 'piece-node';
+      node.dataset.sq = sq;
+
+      const img = document.createElement('img');
+      img.src = PIECE_URI[p.color + p.type.toUpperCase()];
+      node.appendChild(img);
+
+      const dest = visualCoordsFromSq(sq);
+      let start = dest;
+
+      if (animInfo && animInfo.to === sq && animInfo.from) {
+        start = visualCoordsFromSq(animInfo.from);
+        node.style.zIndex = 12;
+        animNodes.push({ node, dest });
+      } else if (animInfo && animInfo.rookTo === sq && animInfo.rookFrom) {
+        start = visualCoordsFromSq(animInfo.rookFrom);
+        node.style.zIndex = 11;
+        animNodes.push({ node, dest });
+      }
+
+      node.style.transform = `translate3d(${start.col * 100}%, ${start.row * 100}%, 0)`;
+      layer.appendChild(node);
+    }
+  }
+
+  if (animNodes.length) {
+    layer.getBoundingClientRect();
+    for (const item of animNodes) {
+      item.node.classList.add('animating');
+      item.node.style.transform = `translate3d(${item.dest.col * 100}%, ${item.dest.row * 100}%, 0)`;
+    }
+  }
+
+  const badgeLayer = document.getElementById('badgeLayer');
+  badgeLayer.innerHTML = '';
+  let badgeSq = null, badgeInfo = null;
+  if (inAnalysisMode && reviewIdx > 0 && reviewData.classes[reviewIdx - 1]) {
+    badgeSq = reviewData.ucis[reviewIdx - 1]?.slice(2, 4);
+    badgeInfo = MOVE_TYPES[reviewData.classes[reviewIdx - 1]];
+  } else if (!inAnalysisMode && moveHistoryUci.length > 0 && liveBadges[moveHistoryUci.length - 1]) {
+    badgeSq = moveHistoryUci[moveHistoryUci.length - 1].slice(2, 4);
+    badgeInfo = liveBadges[moveHistoryUci.length - 1];
+  }
+  if (badgeSq && badgeInfo) {
+    const pos = visualCoordsFromSq(badgeSq);
+    const b = document.createElement('div');
+    b.className = 'move-badge-sq';
+    b.style.left = ((pos.col + 1) * 12.5) + '%';
+    b.style.top = (pos.row * 12.5) + '%';
+    b.style.background = badgeInfo.color;
+    b.textContent = badgeInfo.sym;
+    b.title = badgeInfo.name;
+    badgeLayer.appendChild(b);
+  }
+
+  renderArrows();
+  detectOpeningName();
+}
+
+function drawSingleArrowSVG(svg, from, to, color, opacity = 0.88) {
+  if (!from || !to || from === to) return;
+  const p1 = visualCoordsFromSq(from);
+  const p2 = visualCoordsFromSq(to);
+  const x1 = p1.col * 100 + 50, y1 = p1.row * 100 + 50;
+  const x2 = p2.col * 100 + 50, y2 = p2.row * 100 + 50;
+  const dc = Math.abs(p2.col - p1.col);
+  const dr = Math.abs(p2.row - p1.row);
+  const isKnight = (dc === 1 && dr === 2) || (dc === 2 && dr === 1);
+
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('opacity', opacity);
+
+  let angle;
+  if (isKnight) {
+    const mx = dc === 2 ? x2 : x1;
+    const my = dr === 2 ? y2 : y1;
+    angle = Math.atan2(y2 - my, x2 - mx);
+    const ex = x2 - Math.cos(angle) * 24;
+    const ey = y2 - Math.sin(angle) * 24;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M ${x1} ${y1} L ${mx} ${my} L ${ex} ${ey}`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width', '20');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    g.appendChild(path);
+  } else {
+    angle = Math.atan2(y2 - y1, x2 - x1);
+    const sx = x1 + Math.cos(angle) * 14;
+    const sy = y1 + Math.sin(angle) * 14;
+    const ex = x2 - Math.cos(angle) * 24;
+    const ey = y2 - Math.sin(angle) * 24;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', sx); line.setAttribute('y1', sy);
+    line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', '20');
+    line.setAttribute('stroke-linecap', 'round');
+    g.appendChild(line);
+  }
+
+  const headLen = 36;
+  const ax1 = x2 - headLen * Math.cos(angle - Math.PI / 5.5);
+  const ay1 = y2 - headLen * Math.sin(angle - Math.PI / 5.5);
+  const ax2 = x2 - headLen * Math.cos(angle + Math.PI / 5.5);
+  const ay2 = y2 - headLen * Math.sin(angle + Math.PI / 5.5);
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  poly.setAttribute('points', `${x2},${y2} ${ax1},${ay1} ${ax2},${ay2}`);
+  poly.setAttribute('fill', color);
+  g.appendChild(poly);
+
+  svg.appendChild(g);
+}
+
+function renderArrows() {
+  const svg = document.getElementById('arrowSvg');
+  svg.innerHTML = '';
+  for (const a of engineArrows) drawSingleArrowSVG(svg, a.from, a.to, a.color, 0.82);
+  for (const a of userArrows) drawSingleArrowSVG(svg, a.from, a.to, a.color, 0.9);
+  if (rmbDrag && rmbDrag.startSq !== rmbDrag.curSq) {
+    drawSingleArrowSVG(svg, rmbDrag.startSq, rmbDrag.curSq, rmbDrag.arrowColor, 0.6);
+  }
+}
+
+function buildAnimPayload(move) {
+  const anim = { from: move.from, to: move.to };
+  if (move.flags?.includes('k')) {
+    anim.rookFrom = move.color === 'w' ? 'h1' : 'h8';
+    anim.rookTo   = move.color === 'w' ? 'f1' : 'f8';
+  } else if (move.flags?.includes('q')) {
+    anim.rookFrom = move.color === 'w' ? 'a1' : 'a8';
+    anim.rookTo   = move.color === 'w' ? 'd1' : 'd8';
+  }
+  return anim;
+}
+
+/* =========================================================
+   11. ПРЕВРАЩЕНИЕ И ХОДЫ ИГРОКА / БОТА
+========================================================= */
+function openPromoModal(from, to, animate) {
+  pendingPromo = { from, to, animate };
+  document.getElementById('promoChoices').innerHTML = ['q','r','b','n'].map(t => `
+    <button class="promo-btn" onclick="choosePromo('${t}')">
+      <img src="${PIECE_URI[playerColor + t.toUpperCase()]}" style="width:100%;height:100%;">
+    </button>
+  `).join('');
+  document.getElementById('promoModal').classList.add('open');
+}
+
+function choosePromo(p) {
+  closeModal('promoModal');
+  if (pendingPromo) {
+    const { from, to, animate } = pendingPromo;
+    pendingPromo = null;
+    executePlayerMove(from, to, p, animate);
+  }
+}
+
+function playMoveSound(move, chessInstance = chess) {
+  if (chessInstance.in_check()) AudioFX.check();
+  else if (move.flags?.includes('k') || move.flags?.includes('q')) AudioFX.castle();
+  else if (move.captured || move.flags?.includes('e')) AudioFX.capture();
+  else AudioFX.move();
+}
+
+async function executePlayerMove(from, to, promo, animate = true) {
+  const mySess = gameSessionId;
+  const fenBefore = chess.fen();
+  const moveArg = promo ? { from, to, promotion: promo } : { from, to };
+  const move = chess.move(moveArg);
+  if (!move) return;
+
+  const uci = move.from + move.to + (move.promotion || '');
+  selectedSq = null;
+  selectedMoves = [];
+  engineArrows = [];
+  userArrows = [];
+  userHighlights = {};
+
+  moveHistoryFens.push(chess.fen());
+  moveHistoryUci.push(uci);
+  moveHistorySan.push(move.san);
+
+  playMoveSound(move);
+  renderBoard(animate ? buildAnimPayload(move) : false);
+  renderMoveList();
+  updatePlayerBars();
+
+  if (move.flags.includes('e')) {
+    showToast('⚡ Взятие на проходе!', 'En passant выполнен чисто — классика шахмат!');
+  }
+
+  if (checkGameEnd()) return;
+
+  if (isCoachMode) {
+    botThinking = true;
+    await coachEvaluatePlayerMove(fenBefore, chess.fen(), uci, move, moveHistoryUci.length - 1, mySess);
+    if (mySess !== gameSessionId) return;
+    botThinking = false;
+  }
+
+  if (gameActive && chess.turn() !== playerColor && mySess === gameSessionId) {
+    setTimeout(() => { if (mySess === gameSessionId) makeBotMove(); }, 340);
+  }
+}
+
+async function makeBotMove() {
+  if (!gameActive || chess.game_over()) return;
+  const mySess = gameSessionId;
+  botThinking = true;
+
+  try {
+    const fen = chess.fen();
+    const isWeak = currentBot.realElo < 1320;
+    const mpv = isWeak ? 5 : (currentBot.realElo < 1800 ? 3 : 1);
+
+    const res = await engine.evaluate(fen, {
+      depth: currentBot.depth,
+      multipv: mpv,
+      skill: currentBot.skill,
+      elo: currentBot.realElo >= 1320 && currentBot.realElo < 3000 ? currentBot.realElo : null
+    });
+
+    if (!gameActive || mySess !== gameSessionId) { botThinking = false; return; }
+
+    let chosenUci = res.bestMove;
+    const legal = chess.moves({ verbose: true });
+
+    if (currentBot.style === 'randomish' && Math.random() < 0.72) {
+      const p = legal[Math.floor(Math.random() * legal.length)];
+      chosenUci = p.from + p.to + (p.promotion || '');
+    } else if (res.lines.length > 1 && Math.random() < (currentBot.blunderRate || 0)) {
+      if (currentBot.id === 'sanya' && Math.random() < 0.38) {
+        const qMoves = legal.filter(m => m.piece === 'q' || m.captured);
+        const pool = qMoves.length ? qMoves : legal;
+        const p = pool[Math.floor(Math.random() * pool.length)];
+        chosenUci = p.from + p.to + (p.promotion || '');
+      } else {
+        const idx = Math.min(res.lines.length - 1, 1 + Math.floor(Math.random() * (res.lines.length - 1)));
+        chosenUci = res.lines[idx].uci;
+      }
+    } else if (currentBot.style === 'aggressive' && res.lines.length > 1) {
+      const agg = res.lines.find(l => {
+        const m = legal.find(x => (x.from + x.to + (x.promotion || '')) === l.uci);
+        return m && (m.captured || m.san.includes('+'));
+      });
+      if (agg && Math.abs(agg.whiteCp - res.lines[0].whiteCp) < 95) chosenUci = agg.uci;
+    }
+
+    let move = null;
+    if (chosenUci && chosenUci.length >= 4 && chosenUci !== '(none)') {
+      const obj = { from: chosenUci.slice(0, 2), to: chosenUci.slice(2, 4) };
+      if (chosenUci.length === 5) obj.promotion = chosenUci[4];
+      move = chess.move(obj);
+    }
+    if (!move && legal.length) move = chess.move(legal[0]);
+
+    if (move) {
+      const uci = move.from + move.to + (move.promotion || '');
+      moveHistoryFens.push(chess.fen());
+      moveHistoryUci.push(uci);
+      moveHistorySan.push(move.san);
+      playMoveSound(move);
+      renderBoard(buildAnimPayload(move));
+
+      if (isCoachMode) {
+        coachExplainOwnMove(move);
+      } else if (currentBot.lines && (move.captured || Math.random() < 0.45)) {
+        const line = move.captured ? pickLine(currentBot.lines.capture) : pickLine(currentBot.lines.move);
+        addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: line });
+      }
+    }
+  } catch (err) { console.error(err); }
+
+  if (mySess === gameSessionId) {
+    botThinking = false;
+    renderMoveList();
+    updatePlayerBars();
+    checkGameEnd();
+  }
+}
+
+function coachExplainOwnMove(move) {
+  let msg = '';
+  if (move.flags?.includes('k') || move.flags?.includes('q')) {
+    msg = `Я сделал рокировку (${move.san}) — спрятал короля и подключил ладью.`;
+  } else if (move.flags?.includes('e')) {
+    msg = `Опа, взятие на проходе (${move.san})! Забираю твою пешку по всем правилам.`;
+  } else if (move.san.includes('+')) {
+    msg = `Хожу ${move.san} — ШАХ! Ищи самый надёжный способ защитить короля.`;
+  } else if (move.captured) {
+    msg = `Забираю фигуру ходом ${move.san}! Посмотри, можешь ли отыграть или перехватить инициативу.`;
+  } else if (moveHistorySan.length <= 10) {
+    msg = `Отвечаю ${move.san} — борюсь за центр и развиваю фигуры. Твой ход!`;
+  } else if (Math.random() < 0.55) {
+    const hints = [
+      `Пошёл ${move.san}. Проверь, какую угрозу я только что создал!`,
+      `Мой ход — ${move.san}. Улучшаю позицию, теперь твоя очередь искать план.`,
+      `Сыграл ${move.san}. Не спеши — сначала проверь все шахи и взятия!`
+    ];
+    msg = pickLine(hints);
+  }
+  if (msg) addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: msg });
+}
+
+async function coachEvaluatePlayerMove(fenBefore, fenAfter, playedUci, moveObj, plyIdx, mySess) {
+  const beforeEval = await engine.evaluate(fenBefore, { depth: 9, multipv: 2, skill: 20 });
+  if (mySess !== gameSessionId) return;
+  const afterEval = await engine.evaluate(fenAfter, { depth: 9, multipv: 1, skill: 20 });
+  if (mySess !== gameSessionId) return;
+
+  const cpAfter = afterEval.lines[0]?.whiteCp ?? 0;
+  const mateAfter = afterEval.lines[0]?.whiteMate ?? null;
+  updateEvalBar(cpAfter, mateAfter);
+
+  const cls = classifySingleMove({
+    fenBefore, fenAfter, playedUci, moveSan: moveObj.san, plyIdx,
+    sansUpToHere: moveHistorySan.slice(0, plyIdx + 1),
+    beforeEval, afterEval, side: playerColor
+  });
+
+  const info = MOVE_TYPES[cls.type];
+  liveBadges[plyIdx] = info;
+  lastCoachInfo = {
+    san: moveObj.san,
+    type: cls.type,
+    bestSan: uciToSan(fenBefore, beforeEval.bestMove),
+    isGood: ['brilliant','great','best','excellent','book','good'].includes(cls.type)
+  };
+
+  if (cls.type === 'brilliant') {
+    AudioFX.brilliant();
+    showToast('💎 Блестящий ход!', 'Тренер в восторге от твоей тактики!');
+  } else if (cls.type === 'tricky') {
+    showToast('🎭 Хитрый ход!', 'Коварная ловушка!');
+  } else if (cls.type === 'blunder') {
+    AudioFX.blunder();
+  }
+
+  if ((cls.type === 'blunder' || cls.type === 'mistake') && currentBot.autoArrowOnBlunder && beforeEval.bestMove) {
+    engineArrows = [{ from: beforeEval.bestMove.slice(0,2), to: beforeEval.bestMove.slice(2,4), color: '#22c55e' }];
+  }
+
+  let extra = '';
+  if (moveObj.flags?.includes('k') || moveObj.flags?.includes('q')) extra = ' Отличная рокировка — король в безопасности!';
+  else if (moveObj.flags?.includes('e')) extra = ' Красивое взятие на проходе!';
+  else if (cls.type === 'blunder' && undoLeft > 0) extra = ' Хочешь переходить? Жми «Отмена»!';
+
+  const badgeHtml = `<span class="class-pill" style="background:${info.color};">${info.sym} ${info.name}</span>`;
+  addChatMsg({
+    sender: 'bot', ava: currentBot.ava, name: currentBot.name,
+    badgeHtml, text: cls.comment + extra
+  });
+
+  renderBoard(false);
+  renderMoveList();
+}
+
+async function askHint() {
+  if (!gameActive || botThinking || chess.turn() !== playerColor) return;
+  const mySess = gameSessionId;
+  const fen = chess.fen();
+  const res = await engine.evaluate(fen, { depth: 11, multipv: 1, skill: 20 });
+  if (mySess !== gameSessionId) return;
+  if (res.bestMove && res.bestMove.length >= 4 && res.bestMove !== '(none)') {
+    const f = res.bestMove.slice(0,2), t = res.bestMove.slice(2,4);
+    const san = uciToSan(fen, res.bestMove);
+    engineArrows = [{ from: f, to: t, color: '#22c55e' }];
+    renderArrows();
+    addChatMsg({ sender: 'bot', ava: '💡', name: 'Подсказка Stockfish', text: `Сильнейший ход: ${san} (${f.toUpperCase()}→${t.toUpperCase()}). Зелёная стрелка на доске!` });
+  }
+}
+
+function undoMove() {
+  if (!gameActive || moveHistoryUci.length === 0) return;
+  if (isCoachMode && undoLeft <= 0) {
+    showToast('🚫 Лимит отмен', 'Этот тренер больше не даёт перехаживать!');
+    return;
+  }
+  gameSessionId++; // отменяем любые текущие раздумья бота/тренера
+  botThinking = false;
+  engine.send('stop');
+
+  let steps = (chess.turn() === playerColor && moveHistoryUci.length >= 2) ? 2 : 1;
+  while (steps-- > 0 && moveHistoryUci.length > 0) {
+    chess.undo();
+    moveHistoryFens.pop();
+    moveHistoryUci.pop();
+    moveHistorySan.pop();
+    delete liveBadges[moveHistoryUci.length];
+  }
+  if (isCoachMode) {
+    undoLeft--;
+    document.getElementById('btnUndo').textContent = `↩️ Отмена (${undoLeft})`;
+  }
+  engineArrows = [];
+  selectedSq = null;
+  selectedMoves = [];
+  renderBoard(false);
+  renderMoveList();
+  updatePlayerBars();
+  addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: 'Отмотали назад! Попробуй найти идею посильнее.' });
+
+  if (chess.turn() !== playerColor) {
+    const sId = gameSessionId;
+    setTimeout(() => { if (sId === gameSessionId) makeBotMove(); }, 350);
+  }
+}
+
+function flipBoardView() {
+  boardFlipped = !boardFlipped;
+  updatePlayerBars();
+  updateEvalBar(lastEvalState.whiteCp, lastEvalState.whiteMate);
+  renderBoard(false);
+}
+
+/* =========================================================
+   12. ЗАВЕРШЕНИЕ ПАРТИИ И АРХИВ
+========================================================= */
+function checkGameEnd() {
+  if (!chess.game_over()) return false;
+  let res = 'draw', reason = 'Ничья: правило 50 ходов 🤝';
+  if (chess.in_checkmate()) {
+    const winner = chess.turn() === 'w' ? 'b' : 'w';
+    res = (winner === playerColor) ? 'win' : 'loss';
+    reason = winner === playerColor ? 'Ты поставил МАТ! 👑' : 'Тебе поставили мат 💀';
+  } else if (chess.in_stalemate()) reason = 'Пат — ничья 🤝';
+  else if (chess.in_threefold_repetition()) reason = 'Ничья: троекратное повторение 🔄';
+  else if (chess.insufficient_material()) reason = 'Ничья: недостаточно фигур ⚖️';
+  endGame(res, reason);
+  return true;
+}
+
+function resignGame() {
+  if (!gameActive) return;
+  gameSessionId++;
+  botThinking = false;
+  endGame('loss', 'Ты сдался 🏳️');
+}
+
+function finishAndAnalyze() {
+  if (!moveHistorySan.length) {
+    showToast('Пустая партия', 'Сделай хотя бы пару ходов перед анализом!');
+    return;
+  }
+  gameSessionId++;
+  botThinking = false;
+  const rec = saveCurrentGame('draw', 'Прервано для анализа');
+  gameActive = false;
+  clearInterval(clockInterval);
+  startAnalysisForRecord(rec);
+}
+
+function endGame(result, reason) {
+  gameActive = false;
+  clearInterval(clockInterval);
+  const rec = saveCurrentGame(result, reason);
+  lastGameRecord = rec;
+
+  if (result === 'win') {
+    AudioFX.win();
+    if (currentBot.id === 'sanya') showToast('🏆 Ачивка: Гроза Сани!', 'Саня уже пишет про лагающую мышку.');
+    if (currentBot.id === 'artem') showToast('⚛️ Ачивка: Квантовый разум!', 'Ты обыграл 1500-бота Артёма!');
+  } else if (result === 'loss') {
+    AudioFX.blunder();
+  }
+
+  document.getElementById('goEmoji').textContent = result === 'win' ? '🏆' : result === 'loss' ? '💀' : '🤝';
+  document.getElementById('goTitle').textContent = result === 'win' ? 'Победа!' : result === 'loss' ? 'Поражение' : 'Ничья';
+  document.getElementById('goDesc').textContent = `${reason} • Против ${currentBot.name} (${moveHistorySan.length} полуходов). Партия сохранена!`;
+  document.getElementById('gameOverModal').classList.add('open');
+
+  if (!isCoachMode && currentBot.lines) {
+    addChatMsg({ sender: 'bot', ava: currentBot.ava, name: currentBot.name, text: result === 'win' ? pickLine(currentBot.lines.loss) : pickLine(currentBot.lines.win) });
+  }
+}
+
+function getArchive() {
+  try { return JSON.parse(localStorage.getItem('chess_club_games_v1') || '[]'); }
+  catch { return []; }
+}
+
+function saveCurrentGame(result, reason) {
+  const list = getArchive();
+  const rec = {
+    id: Date.now(),
+    date: new Date().toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }),
+    opponent: currentBot.name,
+    opponentAva: currentBot.ava,
+    opponentEloText: currentBot.hiddenElo ? '??? (Скрыто)' : String(currentBot.realElo),
+    playerColor, result, reason,
+    fens: [...moveHistoryFens],
+    ucis: [...moveHistoryUci],
+    sans: [...moveHistorySan]
+  };
+  list.unshift(rec);
+  localStorage.setItem('chess_club_games_v1', JSON.stringify(list.slice(0, 60)));
+  renderArchive();
+  return rec;
+}
+
+function renderArchive() {
+  const list = getArchive();
+  document.getElementById('archiveCount').textContent = list.length;
+  const el = document.getElementById('archiveList');
+  if (!list.length) {
+    el.innerHTML = `<div class="bot-card" style="text-align:center; padding:26px;">Пока нет сохранённых партий. Сыграй с Саней, Артёмом или Тренером! ♟️</div>`;
+    return;
+  }
+  el.innerHTML = list.map(g => {
+    const cls = g.result === 'win' ? 'res-win' : g.result === 'loss' ? 'res-loss' : 'res-draw';
+    const label = g.result === 'win' ? 'Победа' : g.result === 'loss' ? 'Поражение' : 'Ничья';
+    return `
+      <div class="archive-item">
+        <div style="display:flex; align-items:center; gap:11px;">
+          <div class="p-ava">${g.opponentAva || '🤖'}</div>
+          <div>
+            <div class="font-toon" style="font-size:17px;">Ты (${g.playerColor === 'w' ? '⚪' : '⚫'}) vs ${g.opponent}</div>
+            <div style="font-size:12.5px; color:var(--muted); font-weight:700;">${g.date} • ${g.sans.length} полуходов • ${g.reason}</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:9px;">
+          <span class="res-pill ${cls}">${label}</span>
+          <button class="btn btn-green btn-sm" onclick="openArchiveAnalysis(${g.id})">🔍 Анализ</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function clearArchive() {
+  if (!confirm('Точно удалить весь архив партий?')) return;
+  localStorage.removeItem('chess_club_games_v1');
+  renderArchive();
+}
+function openLastGameAnalysis() { closeModal('gameOverModal'); if (lastGameRecord) startAnalysisForRecord(lastGameRecord); }
+function openArchiveAnalysis(id) { const r = getArchive().find(g => g.id === id); if (r) startAnalysisForRecord(r); }
+
+/* =========================================================
+   13. АНАЛИЗ ПАРТИИ (GAME REVIEW) + ШКАЛА
+========================================================= */
+function cpToWinPct(cp) {
+  const c = Math.max(-2500, Math.min(2500, cp));
+  return 0.5 + 0.5 * (2 / (1 + Math.exp(-0.00368208 * c)) - 1);
+}
+
+function materialBalance(fen, side) {
+  const vals = { p:1, n:3, b:3, r:5, q:9, k:0 };
+  const g = new Chess(fen);
+  let my = 0, opp = 0;
+  for (const r of g.board()) for (const p of r) if (p) { if (p.color === side) my += vals[p.type]; else opp += vals[p.type]; }
+  return my - opp;
+}
+
+function classifySingleMove({ fenBefore, fenAfter, playedUci, moveSan, plyIdx, sansUpToHere, beforeEval, afterEval, side }) {
+  if (plyIdx < 10) {
+    const seq = sansUpToHere.join(' ');
+    if (OPENING_BOOK[seq]) return { type: 'book', comment: `Книжный ход! Теория: «${OPENING_BOOK[seq]}».` };
+  }
+
+  const bestLine = beforeEval.lines[0] || { whiteCp: 0, uci: playedUci };
+  const secondLine = beforeEval.lines[1] || null;
+  const afterLine = afterEval.lines[0] || { whiteCp: 0 };
+  const bestSan = uciToSan(fenBefore, bestLine.uci);
+
+  const sign = side === 'w' ? 1 : -1;
+  const bestCp = bestLine.whiteCp * sign;
+  const afterCp = afterLine.whiteCp * sign;
+  const secondCp = secondLine ? secondLine.whiteCp * sign : bestCp - 50;
+
+  const winBest = cpToWinPct(bestCp);
+  const winAfter = cpToWinPct(afterCp);
+  const winSecond = cpToWinPct(secondCp);
+  const epLoss = Math.max(0, winBest - winAfter);
+  const isBest = playedUci === bestLine.uci || epLoss <= 0.006;
+
+  const matBefore = materialBalance(fenBefore, side);
+  const matAfter = materialBalance(fenAfter, side);
+  const gAfter = new Chess(fenAfter);
+  const toSq = playedUci.slice(2, 4);
+  const pieceHanging = gAfter.moves({ verbose: true }).some(m => m.to === toSq && m.captured && m.captured !== 'p');
+  const isSac = (matAfter < matBefore) || pieceHanging;
+
+  if (isSac && epLoss <= 0.03 && winAfter >= 0.44 && bestCp < 650 && plyIdx >= 4) {
+    return { type: 'brilliant', comment: `БЛЕСТЯЩЕ! ${moveSan} — редкая тактическая жертва, которая держит или усиливает позицию!` };
+  }
+  if (isBest && secondLine && (winBest - winSecond >= 0.14) && winAfter >= 0.42 && plyIdx >= 4) {
+    return { type: 'great', comment: `Великолепно! ${moveSan} — единственный сильный ход в критической позиции!` };
+  }
+  if (isBest) return { type: 'best', comment: `Лучший ход (${moveSan}) — точное попадание в первую линию Stockfish!` };
+  if (epLoss <= 0.025) return { type: 'excellent', comment: `Отличный ход ${moveSan}! Очень близко к первой линии (${bestSan}).` };
+
+  const createsThreat = moveSan.includes('+') || pieceHanging || moveSan.includes('x');
+  if (epLoss > 0.025 && epLoss <= 0.115 && createsThreat && plyIdx >= 4) {
+    return { type: 'tricky', comment: `Хитрый ход (${moveSan})! Не идеал по движку (${bestSan}), но создаёт коварную угрозу для соперника.` };
+  }
+  if (epLoss <= 0.055) return { type: 'good', comment: `Хороший ход (${moveSan}). Сильнее было ${bestSan}.` };
+  if (epLoss <= 0.105) return { type: 'inaccuracy', comment: `Неточность (${moveSan}). Лучше было ${bestSan}.` };
+  if (winBest >= 0.72 && winAfter >= 0.42 && epLoss >= 0.11) {
+    return { type: 'miss', comment: `Упущенный шанс! Можно было наказать ходом ${bestSan}.` };
+  }
+  if (epLoss <= 0.20) return { type: 'mistake', comment: `Ошибка (${moveSan})! Позиция просела, стоило пойти ${bestSan}.` };
+  return { type: 'blunder', comment: `ЗЕВОК (${moveSan})! Резкий обвал оценки. Спасал ход ${bestSan}.` };
+}
+
+async function startAnalysisForRecord(rec, depth = 10) {
+  const myAnId = ++analysisSessionId;
+  gameSessionId++;
+  inAnalysisMode = true;
+  gameActive = false;
+  botThinking = false;
+  clearInterval(clockInterval);
+  boardFlipped = (rec.playerColor === 'b');
+  switchTab('play');
+
+  document.getElementById('modeBadge').textContent = '🔍 Анализ партии (Game Review)';
+  document.getElementById('playControls').style.display = 'none';
+  document.getElementById('chatControlsWrap').style.display = 'none';
+  document.getElementById('analysisControls').style.display = 'flex';
+  document.getElementById('analysisBox').style.display = 'flex';
+  document.getElementById('evalWrap').classList.add('visible');
+  document.getElementById('analysisProgressWrap').style.display = 'block';
+
+  reviewData = { meta: rec, fens: rec.fens, sans: rec.sans, ucis: rec.ucis, evals: [], classes: [], bestMoves: [], comments: [], summary: {} };
+  reviewIdx = 0;
+
+  currentBot = { name: rec.opponent, ava: rec.opponentAva || '🤖', hiddenElo: rec.opponentEloText.includes('???'), realElo: rec.opponentEloText, styleTag: 'Архив' };
+  playerColor = rec.playerColor;
+  clearChat();
+  addChatMsg({ sender: 'bot', ava: '🔍', name: 'Анализатор Stockfish', text: 'Прогоняю партию через движок, подожди пару секунд...' });
+  updatePlayerBars();
+  renderBoard(false);
+  renderMoveList();
+
+  const total = rec.fens.length;
+  for (let i = 0; i < total; i++) {
+    if (myAnId !== analysisSessionId) return;
+    const pct = Math.round(((i + 1) / total) * 100);
+    document.getElementById('analysisProgressText').textContent = `Stockfish анализирует ход ${i}/${total - 1} (${pct}%)...`;
+    document.getElementById('analysisProgressFill').style.width = pct + '%';
+    const ev = await engine.evaluate(rec.fens[i], { depth, multipv: 2, skill: 20 });
+    if (myAnId !== analysisSessionId) return;
+    reviewData.evals.push(ev);
+  }
+
+  const accW = [], accB = [];
+  const summary = {};
+  for (const k of Object.keys(MOVE_TYPES)) summary[k] = { w: 0, b: 0 };
+
+  for (let i = 0; i < rec.sans.length; i++) {
+    const side = i % 2 === 0 ? 'w' : 'b';
+    const beforeEval = reviewData.evals[i];
+    const afterEval = reviewData.evals[i + 1];
+    const res = classifySingleMove({
+      fenBefore: rec.fens[i], fenAfter: rec.fens[i + 1], playedUci: rec.ucis[i],
+      moveSan: rec.sans[i], plyIdx: i, sansUpToHere: rec.sans.slice(0, i + 1),
+      beforeEval, afterEval, side
+    });
+    reviewData.classes.push(res.type);
+    reviewData.bestMoves.push(beforeEval.bestMove || '');
+    reviewData.comments.push(res.comment);
+    summary[res.type][side]++;
+
+    const sign = side === 'w' ? 1 : -1;
+    const diff = Math.max(0, cpToWinPct((beforeEval.lines[0]?.whiteCp ?? 0) * sign) * 100 - cpToWinPct((afterEval.lines[0]?.whiteCp ?? 0) * sign) * 100);
+    const ma = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * diff) - 3.1669));
+    if (side === 'w') accW.push(ma); else accB.push(ma);
+  }
+
+  const avg = a => a.length ? a.reduce((x,y) => x+y, 0) / a.length : 100;
+  reviewData.accW = avg(accW);
+  reviewData.accB = avg(accB);
+  reviewData.eloW = Math.round(350 + reviewData.accW * 22);
+  reviewData.eloB = Math.round(350 + reviewData.accB * 22);
+  reviewData.summary = summary;
+
+  document.getElementById('analysisProgressWrap').style.display = 'none';
+  document.getElementById('accWhite').textContent = reviewData.accW.toFixed(1) + '%';
+  document.getElementById('accBlack').textContent = reviewData.accB.toFixed(1) + '%';
+  document.getElementById('eloWhite').textContent = `ЭЛО игры: ~${reviewData.eloW}`;
+  document.getElementById('eloBlack').textContent = `ЭЛО игры: ~${reviewData.eloB}`;
+
+  renderSummaryTable();
+  drawEvalChart();
+  stepAnalysis(reviewData.fens.length > 1 ? 1 : 0);
+  AudioFX.brilliant();
+}
+
+function reanalyzeDeep() {
+  if (reviewData?.meta) startAnalysisForRecord(reviewData.meta, 13);
+}
+
+function stepAnalysis(idx) {
+  if (!reviewData) return;
+  const prevIdx = reviewIdx;
+  reviewIdx = Math.max(0, Math.min(reviewData.fens.length - 1, idx));
+
+  const ev = reviewData.evals[reviewIdx]?.lines[0] || { whiteCp: 0, whiteMate: null };
+  updateEvalBar(ev.whiteCp, ev.whiteMate);
+
+  engineArrows = [];
+  userArrows = [];
+  userHighlights = {};
+
+  clearChat();
+  if (reviewIdx > 0 && reviewData.classes[reviewIdx - 1]) {
+    const clsKey = reviewData.classes[reviewIdx - 1];
+    const info = MOVE_TYPES[clsKey];
+    const played = reviewData.ucis[reviewIdx - 1];
+    const best = reviewData.bestMoves[reviewIdx - 1];
+    if (best && best !== played && ['inaccuracy','mistake','miss','blunder','good','tricky'].includes(clsKey)) {
+      engineArrows.push({ from: best.slice(0,2), to: best.slice(2,4), color: '#22c55e' });
+    }
+    if (played) engineArrows.push({ from: played.slice(0,2), to: played.slice(2,4), color: info.color });
+
+    const badgeHtml = `<span class="class-pill" style="background:${info.color};">${info.sym} ${info.name}</span>`;
+    addChatMsg({
+      sender: 'bot', ava: '🧑‍🏫',
+      name: `Ход ${Math.ceil(reviewIdx/2)}${reviewIdx % 2 ? '.' : '...'} ${reviewData.sans[reviewIdx - 1]}`,
+      badgeHtml, text: reviewData.comments[reviewIdx - 1]
+    });
+  } else {
+    addChatMsg({ sender: 'bot', ava: '🔍', name: 'Анализ', text: 'Начальная позиция. Листай ходы кнопками ◀ ▶, стрелками на клавиатуре или кликом по графику!' });
+  }
+
+  let anim = false;
+  if (reviewIdx === prevIdx + 1 && reviewData.ucis[reviewIdx - 1]) {
+    try {
+      const tmp = new Chess(reviewData.fens[prevIdx]);
+      const u = reviewData.ucis[reviewIdx - 1];
+      const obj = { from: u.slice(0,2), to: u.slice(2,4) };
+      if (u.length === 5) obj.promotion = u[4];
+      const m = tmp.move(obj);
+      if (m) {
+        anim = buildAnimPayload(m);
+        playMoveSound(m, tmp);
+      }
+    } catch { AudioFX.move(); }
+  }
+  renderBoard(anim);
+  renderMoveList();
+  drawEvalChart();
+}
+
+function updateEvalBar(whiteCp, whiteMate) {
+  lastEvalState = { whiteCp, whiteMate };
+  let pctWhite = cpToWinPct(whiteCp) * 100;
+  if (whiteMate !== null && whiteMate !== undefined) pctWhite = whiteMate > 0 ? 100 : 0;
+  pctWhite = Math.max(4, Math.min(96, pctWhite));
+
+  const topFill = document.getElementById('evalFillTop');
+  const botFill = document.getElementById('evalFillBot');
+  const topTxt = document.getElementById('evalTop');
+  const botTxt = document.getElementById('evalBottom');
+
+  let label = '0.0';
+  if (whiteMate !== null && whiteMate !== undefined) {
+    label = (whiteMate > 0 ? '+M' : '-M') + Math.abs(whiteMate);
+  } else {
+    const pawns = (whiteCp / 100).toFixed(1);
+    label = whiteCp > 0 ? '+' + pawns : pawns;
+  }
+
+  if (!boardFlipped) {
+    topFill.style.background = '#2b2825';
+    botFill.style.background = '#f5f2eb';
+    topFill.style.height = (100 - pctWhite) + '%';
+    topTxt.style.color = '#f5f2eb';
+    botTxt.style.color = '#211f1c';
+    if (whiteCp >= 0) { botTxt.textContent = label; topTxt.textContent = ''; }
+    else { topTxt.textContent = label; botTxt.textContent = ''; }
+  } else {
+    topFill.style.background = '#f5f2eb';
+    botFill.style.background = '#2b2825';
+    topFill.style.height = pctWhite + '%';
+    topTxt.style.color = '#211f1c';
+    botTxt.style.color = '#f5f2eb';
+    if (whiteCp >= 0) { topTxt.textContent = label; botTxt.textContent = ''; }
+    else { botTxt.textContent = label; topTxt.textContent = ''; }
+  }
+}
+
+function renderSummaryTable() {
+  const rows = Object.values(MOVE_TYPES).map(t => {
+    const c = reviewData.summary[t.key] || { w: 0, b: 0 };
+    return `
+      <div class="sum-row">
+        <div class="sum-label"><span class="sum-icon" style="background:${t.color};">${t.sym}</span><span>${t.name}</span></div>
+        <div style="text-align:center; color:#f7f4ef;">${c.w}</div>
+        <div style="text-align:center; color:#b0a99f;">${c.b}</div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('summaryTable').innerHTML =
+    `<div class="sum-row" style="color:var(--muted); font-size:11.5px;"><div>Категория</div><div style="text-align:center;">⚪</div><div style="text-align:center;">⚫</div></div>` + rows;
+}
+
+function drawEvalChart() {
+  const canvas = document.getElementById('evalChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!reviewData?.evals.length) return;
+
+  ctx.fillStyle = '#23201d';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+
+  const n = reviewData.evals.length;
+  const xAt = i => n > 1 ? (i / (n - 1)) * (W - 10) + 5 : W / 2;
+  const yAt = ev => H - (cpToWinPct(ev?.lines[0]?.whiteCp ?? 0) * (H - 8) + 4);
+
+  ctx.beginPath();
+  ctx.moveTo(xAt(0), H);
+  for (let i = 0; i < n; i++) ctx.lineTo(xAt(i), yAt(reviewData.evals[i]));
+  ctx.lineTo(xAt(n - 1), H);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(245, 242, 235, 0.75)';
+  ctx.fill();
+
+  const cx = xAt(reviewIdx);
+  ctx.strokeStyle = '#81b64c';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+
+  canvas.onclick = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    stepAnalysis(Math.round(((e.clientX - rect.left) / rect.width) * (n - 1)));
+  };
+}
+
+/* =========================================================
+   14. СПИСОК ХОДОВ И ДЕБЮТ
+========================================================= */
+function renderMoveList() {
+  const box = document.getElementById('movesBox');
+  const sans = inAnalysisMode ? reviewData.sans : moveHistorySan;
+  if (!sans.length) {
+    box.innerHTML = `<div style="color:var(--muted); text-align:center; padding-top:40px; font-weight:700;">Ходы появятся здесь ♟️</div>`;
+    return;
+  }
+  let html = '';
+  for (let i = 0; i < sans.length; i += 2) {
+    html += `<div class="move-row"><div class="move-num">${Math.floor(i/2) + 1}.</div>`;
+    for (let j = 0; j < 2; j++) {
+      const ply = i + j;
+      if (ply < sans.length) {
+        const isAct = inAnalysisMode ? (reviewIdx === ply + 1) : (ply === sans.length - 1);
+        const clsKey = inAnalysisMode ? reviewData.classes[ply] : liveBadges[ply]?.key;
+        const tag = (clsKey && MOVE_TYPES[clsKey]) ? `<span class="mini-tag" style="background:${MOVE_TYPES[clsKey].color};">${MOVE_TYPES[clsKey].sym}</span>` : '';
+        html += `<div class="move-cell ${isAct ? 'active' : ''}" ${inAnalysisMode ? `onclick="stepAnalysis(${ply + 1})"` : ''}><span>${sans[ply]}</span>${tag}</div>`;
+      } else html += `<div></div>`;
+    }
+    html += `</div>`;
+  }
+  box.innerHTML = html;
+  if (!inAnalysisMode) box.scrollTop = box.scrollHeight;
+}
+
+function getCurrentOpeningName(sans) {
+  if (!sans.length) return 'Начальная позиция';
+  for (let k = Math.min(sans.length, 10); k >= 1; k--) {
+    const seq = sans.slice(0, k).join(' ');
+    if (OPENING_BOOK[seq]) return '📖 ' + OPENING_BOOK[seq];
+  }
+  return 'Свободная игра';
+}
+
+function detectOpeningName() {
+  const sans = inAnalysisMode ? reviewData.sans.slice(0, reviewIdx) : moveHistorySan;
+  document.getElementById('openingLabel').textContent = getCurrentOpeningName(sans);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+initApp();
+</script>
+</body>
+</html>
